@@ -94,3 +94,4 @@ desktop.ini
 .eslintcache
 .stylelintcache
 .parcel-cache
+store/

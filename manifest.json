@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Pathfinder - AI E2E Test Author",
   "version": "1.7",
-  "description": "AI test-authoring agent: explores your web app, learns user flows, generates and runs self-healing end-to-end tests, and exports them to Playwright.",
+  "description": "AI test agent: explores your web app, learns user flows, generates and runs self-healing E2E tests, and exports them to Playwright.",
   "permissions": [
     "activeTab",
     "sidePanel",
