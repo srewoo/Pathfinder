@@ -34,6 +34,12 @@ export interface InteractivePlanOptions {
    * instead of a CSS selector. Settings.indexedElementSelection; default off.
    */
   indexedElements?: boolean;
+  /**
+   * Product documentation relevant to the goal (Knowledge base). Reference
+   * only: it informs expected outcomes and field values, never which page
+   * elements exist — those come from the live snapshot.
+   */
+  knowledgeContext?: string;
 }
 
 export interface InteractivePlanResult {
@@ -96,7 +102,7 @@ export async function interactivePlan(
     const view = buildPageView(snapshot, indexed);
     const stepsSoFar = describeSteps(completedSteps);
     const ask = (hint: string | undefined, temperature: number) =>
-      requestStep(aiClient, goal, view, stepsSoFar, completedSteps.length + 1, hint, temperature);
+      requestStep(aiClient, goal, view, stepsSoFar, completedSteps.length + 1, hint, temperature, options.knowledgeContext);
 
     const first = await ask(undefined, 0.1);
 
@@ -206,7 +212,8 @@ async function requestStep(
   stepsSoFar: string,
   order: number,
   hint: string | undefined,
-  temperature: number
+  temperature: number,
+  knowledgeContext?: string
 ): Promise<StepRequest> {
   const prompt = view.elementIndex ? PROMPTS.interactivePlanningIndexed : PROMPTS.interactivePlanning;
   let raw: string;
@@ -214,7 +221,7 @@ async function requestStep(
     raw = await aiClient.chat(
       [
         { role: 'system', content: prompt.system },
-        { role: 'user', content: prompt.user(goal, view.url, view.context, stepsSoFar, hint) },
+        { role: 'user', content: prompt.user(goal, view.url, view.context, stepsSoFar, hint, knowledgeContext) },
       ],
       { temperature, jsonMode: true, maxTokens: 512 }
     );

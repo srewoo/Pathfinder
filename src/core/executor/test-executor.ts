@@ -31,6 +31,12 @@ import { ensureAuthenticated, recoverSessionIfExpired } from './auth-manager';
 import { executeConditionalStep, executeLoopStep, executeCaptureValue, resolveStepVariables } from './step-extensions';
 import { loadGraph as loadGraphForTimeout } from '../explorer/interaction-graph';
 import { configureBudget, BudgetExceededError } from '../budget/budget-guard';
+import { buildPromotedPreplan, promotionUpdate } from './plan-promotion';
+
+/** Filled by attemptExecution with the plan it ran, once one exists. */
+interface ExecutedPlanSink {
+  planSteps?: readonly ExecutionStep[];
+}
 
 const log = createLogger('test-executor');
 
@@ -195,7 +201,8 @@ export async function executeTest(
     const freshPlan = attempt === 2;
     const timeoutMultiplier = attempt === 1 ? 2 : 1;
 
-    const result = await attemptExecution(testCase, services, tabId, runId, startedAt, { ...options, cdpActive }, freshPlan, timeoutMultiplier);
+    const executed: ExecutedPlanSink = {};
+    const result = await attemptExecution(testCase, services, tabId, runId, startedAt, { ...options, cdpActive }, freshPlan, timeoutMultiplier, executed);
     attemptLedger.push(recordAttempt(result, attempt, freshPlan, timeoutMultiplier));
 
     // Stop on success, after the last attempt, or once aborted (per-test ceiling
@@ -265,7 +272,14 @@ export async function executeTest(
           }
         }
       }
-      await finalizeResult(testCase, result);
+      const promoted = result.status === 'passed' && executed.planSteps
+        ? promotionUpdate(
+            testCase,
+            buildPromotedPreplan({ planSteps: executed.planSteps, stepResults: result.steps, dataRowIndex: options.dataRowIndex })
+          )
+        : null;
+      if (promoted) log.info(`Saved the passing plan of "${testCase.title}" (${promoted.preplan?.length} steps) for replay`);
+      await finalizeResult(testCase, result, promoted ?? undefined);
       options.onTestComplete?.(result);
       return result;
     }
@@ -600,7 +614,8 @@ async function attemptExecution(
   startedAt: string,
   options: ExecutionOptions & { cdpActive?: boolean },
   freshPlan: boolean,
-  timeoutMultiplier: number
+  timeoutMultiplier: number,
+  executed: ExecutedPlanSink = {}
 ): Promise<TestResult> {
   // ── Auth setup: inject cookies and verify session before test ──
   // If verification fails we still proceed (aborting every test on an
@@ -702,6 +717,10 @@ async function attemptExecution(
       });
     }
   }
+
+  // The plan as planned (pre-rewrite), for promotion if the run passes. The IR
+  // path above returns first and is deliberately not promoted.
+  executed.planSteps = plan.steps;
 
   // Apply origin rewrite to absolute navigate step values
   const rewrittenSteps = (options.targetOrigin && testCase.startUrl)
@@ -1102,10 +1121,15 @@ async function tryCaptureState(tabId: number): Promise<StateSnapshot | null> {
 // Helpers
 // ---------------------------------------------------------------------------
 
-async function finalizeResult(testCase: TestCase, result: TestResult): Promise<void> {
+async function finalizeResult(
+  testCase: TestCase,
+  result: TestResult,
+  promoted?: Partial<TestCase>
+): Promise<void> {
   await testResultDB.put(result);
   await testCaseDB.put({
     ...testCase,
+    ...promoted,
     status: result.status === 'passed' ? 'passed' : result.status === 'error' ? 'error' : 'failed',
   });
 }

@@ -659,6 +659,19 @@ export interface TestCase {
    * Set only when every step maps to a concrete executable step.
    */
   preplan?: ExecutionStep[];
+  /**
+   * Where `preplan` came from. 'exploration' (or absent, for older records) is
+   * built from captured selectors; 'run' is the plan of a passing run, saved so
+   * later runs replay it instead of re-planning through the LLM.
+   */
+  preplanSource?: 'exploration' | 'run';
+  /**
+   * `stepsSignature()` of the test when a run promoted its plan. A mismatch
+   * means the steps were edited since, so the saved script no longer applies.
+   */
+  preplanStepsSignature?: string;
+  /** ISO time a passing run last promoted its plan to `preplan`. */
+  preplanPromotedAt?: string;
   executionPresetId?: string;
   executionPresetName?: string;
   personaLabel?: string;

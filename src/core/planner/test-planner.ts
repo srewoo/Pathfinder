@@ -3,6 +3,8 @@ import type { TestCase, ExecutionPlan, ExecutionStep, ActionType, AssertType, In
 import { PROMPTS } from '../ai/prompt-templates';
 import { parseJSON, isPlanShape } from '../ai/validators';
 import { searchByText, formatSearchResults } from '../knowledge/vector-search';
+import { isPreplanCurrent } from '../executor/plan-promotion';
+import { knowledgeForTest } from './planning-knowledge';
 import { getPageSnapshot } from '../explorer/page-scanner';
 import { loadGraph, loadGraphForGeneration, extractFormFieldsStructured, serializeNavigationMap } from '../explorer/interaction-graph';
 import { getAllFlows, serializeFlowsForAI } from '../flow/flow-store';
@@ -81,7 +83,10 @@ export async function planTest(
   // strongest CDP-executability guarantee. Selectors are still validated against
   // the live page; if they later fail and a fresh plan is requested (forceFresh,
   // i.e. attempt 2), we fall through to LLM re-derivation below.
-  if (!forceFresh && testCase.preplan && testCase.preplan.length > 0) {
+  if (!forceFresh && testCase.preplan?.length && !isPreplanCurrent(testCase)) {
+    log.info(`Saved plan for "${testCase.title}" predates edits to its steps — re-planning`);
+  }
+  if (!forceFresh && testCase.preplan && testCase.preplan.length > 0 && isPreplanCurrent(testCase)) {
     let steps = groundNavigationSteps(testCase.preplan, testCase, pageUrl, await loadGraph());
     if (validatePlan) {
       try {
@@ -126,7 +131,13 @@ export async function planTest(
       located.length ? `Expected steps (use a [locator] when given):\n${located.map((s, i) => `${i + 1}. ${s}`).join('\n')}` : '',
     ].filter(Boolean).join('\n');
     try {
-      const result = await interactivePlan(tabId, goal, aiClient, undefined, extraContext?.interactive);
+      // Product docs for this feature: the interactive path was the only
+      // planning route that never saw the Knowledge base.
+      const knowledgeContext = await knowledgeForTest(testCase, (texts) => aiClient.embed(texts));
+      const result = await interactivePlan(tabId, goal, aiClient, undefined, {
+        ...extraContext?.interactive,
+        knowledgeContext,
+      });
       // Only accept interactive plans that achieved the goal OR made meaningful progress.
       // Reject plans that got stuck in loops or never progressed past navigation.
       const hasFormInteraction = result.steps.some((s) => s.action === 'type' || s.action === 'select' || s.action === 'check' || s.action === 'assert');

@@ -350,18 +350,46 @@ function __byRef(ref) {
   return __deepQuery(document, '[data-pf-ref="' + ref + '"]');
 }
 
-function __matchSemantic(spec, scopeEl) {
+// Exact-name matches and (unless spec.exact) substring matches, in DOM order.
+// Kept apart because a substring match is weak: textbox("Search") also matches
+// a header's "Search anything", which precedes the table's own "Search" box.
+function __semanticCandidates(spec, scopeEl) {
   const root = scopeEl || document;
   const all = __deepQueryAll(root, '*', []);
   const wantRole = String(spec.role).toLowerCase();
   const wantName = String(spec.name);
-  const exact = !!spec.exact;
+  const exact = [];
+  const partial = [];
   for (const el of all) {
     if (__roleOf(el) !== wantRole) continue;
     const name = __accName(el);
-    if (exact ? name === wantName : name.indexOf(wantName) !== -1) return el;
+    if (name === wantName) exact.push(el);
+    else if (!spec.exact && name.indexOf(wantName) !== -1) partial.push(el);
+  }
+  return { exact, partial };
+}
+
+function __firstStructural(loc) {
+  if (!loc.structural || !loc.structural.css) return null;
+  const candidates = String(loc.structural.css).split(',').map((s) => s.trim()).filter(Boolean);
+  for (const sel of candidates) {
+    const el = __deepQuery(document, sel);
+    if (el) return { el, css: sel };
   }
   return null;
+}
+
+// One element for a semantic spec. An exact name beats a substring. When the
+// name alone is ambiguous, the locator's structural CSS (unique at scan time)
+// picks among the candidates; it never overrides an unambiguous name, so a
+// stale selector cannot defeat the durable tier.
+function __matchSemantic(spec, scopeEl, loc) {
+  const { exact, partial } = __semanticCandidates(spec, scopeEl);
+  const pool = exact.length > 0 ? exact : partial;
+  if (pool.length <= 1) return pool[0] || null;
+  const structural = loc ? __firstStructural(loc) : null;
+  if (structural && pool.indexOf(structural.el) !== -1) return structural.el;
+  return pool[0];
 }
 
 function __resolveLocator(loc) {
@@ -378,16 +406,13 @@ function __resolveLocator(loc) {
       if (scoped) scopeEl = __byRef(scoped.ref);
       else return null;
     }
-    const el = __matchSemantic(loc.semantic, scopeEl);
+    const el = __matchSemantic(loc.semantic, scopeEl, loc);
     if (el) return { tier: 'semantic', ref: __tagRef(el), sample: __sampleEl(el) };
   }
   // Tier 3 — structural CSS. Comma-separated fallbacks are tried in order.
-  if (loc.structural && loc.structural.css) {
-    const candidates = String(loc.structural.css).split(',').map((s) => s.trim()).filter(Boolean);
-    for (const sel of candidates) {
-      const el = __deepQuery(document, sel);
-      if (el) return { tier: 'structural', ref: __tagRef(el), sample: __sampleEl(el), css: sel };
-    }
+  const structural = __firstStructural(loc);
+  if (structural) {
+    return { tier: 'structural', ref: __tagRef(structural.el), sample: __sampleEl(structural.el), css: structural.css };
   }
   return null;
 }
@@ -419,15 +444,9 @@ export function countExpr(locator: unknown): string {
       if (n > 0) return n;
     }
     if (loc.semantic) {
-      const all = __deepQueryAll(document, '*', []);
-      const want = String(loc.semantic.role).toLowerCase();
-      const name = String(loc.semantic.name);
-      let n = 0;
-      for (const el of all) {
-        if (__roleOf(el) !== want) continue;
-        const got = __accName(el);
-        if (loc.semantic.exact ? got === name : got.indexOf(name) !== -1) n++;
-      }
+      // Same precedence as resolution: exact-name matches, else substring ones.
+      const { exact, partial } = __semanticCandidates(loc.semantic, null);
+      const n = exact.length > 0 ? exact.length : partial.length;
       if (n > 0) return n;
     }
     if (loc.structural && loc.structural.css) {

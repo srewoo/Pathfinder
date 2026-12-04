@@ -247,6 +247,60 @@ describe('executeTest', () => {
     expect(result.healingAttempts[0].method).toBe('similarity');
   });
 
+  it('given a passing run when it completes then its plan is saved as the test preplan for replay', async () => {
+    const tc = makeTestCase('tc-promote');
+    const result = await executeTest(tc, services(), MOCK_TAB_ID);
+
+    expect(result.status).toBe('passed');
+    const saved = await testCaseDB.get('tc-promote');
+    expect(saved?.preplanSource).toBe('run');
+    expect(saved?.preplanPromotedAt).toBeDefined();
+    expect(saved?.preplan?.map((s) => s.selector)).toEqual(result.steps.map((s) => s.step.selector));
+  });
+
+  it('given a step passed only after healing when the run completes then the saved preplan carries the healed selector', async () => {
+    vi.mocked(runStep).mockImplementation(async (step) =>
+      step.selector === '#login-btn' ? makeFailedStep(step) : makePassedStep(step)
+    );
+    // Like the real healer: the healed step keeps the failing step's order.
+    vi.mocked(healStep).mockImplementation(async (step) => ({
+      success: true,
+      healedStep: { ...step, selector: 'button.login-btn' },
+      attempt: { stepOrder: step.order, originalSelector: '#login-btn', method: 'similarity', healedSelector: 'button.login-btn', success: true },
+    }));
+
+    await executeTest(makeTestCase('tc-heal-promote'), services(), MOCK_TAB_ID);
+
+    const saved = await testCaseDB.get('tc-heal-promote');
+    expect(saved?.preplan?.map((s) => s.selector)).toContain('button.login-btn');
+    expect(saved?.preplan?.map((s) => s.selector)).not.toContain('#login-btn');
+  });
+
+  it('given a failing run when it completes then no preplan is saved', async () => {
+    vi.mocked(runStep).mockImplementation(async (step) =>
+      step.selector === '#login-btn' ? makeFailedStep(step) : makePassedStep(step)
+    );
+    vi.mocked(healStep).mockResolvedValue({
+      success: false,
+      attempt: { stepOrder: 1, originalSelector: '#login-btn', method: 'similarity', success: false },
+    });
+
+    await executeTest(makeTestCase('tc-no-promote'), services(), MOCK_TAB_ID);
+
+    expect((await testCaseDB.get('tc-no-promote'))?.preplan).toBeUndefined();
+  }, 20000);
+
+  it('given a promoted preplan when the test runs again then it replays without asking the model', async () => {
+    await executeTest(makeTestCase('tc-replay'), services(), MOCK_TAB_ID);
+    const saved = await testCaseDB.get('tc-replay');
+    mockAIClient.chat.mockClear();
+
+    const second = await executeTest(saved!, services(), MOCK_TAB_ID);
+
+    expect(second.status).toBe('passed');
+    expect(mockAIClient.chat).not.toHaveBeenCalled();
+  });
+
   it('given planning fails when executing then result status is error', async () => {
     mockAIClient.chat.mockRejectedValue(new Error('API unavailable'));
 
