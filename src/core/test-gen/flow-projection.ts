@@ -146,6 +146,9 @@ export function projectFlowToTestCases(flow: Flow): Array<Omit<TestCase, 'status
       source: 'generated',
       steps,
       stepConfidence,
+      // Kept even when the preplan is incomplete: one selector-less step must not
+      // throw away the selectors the other steps did capture.
+      stepLocators: ordered.map((s) => s.selector ?? null),
       preplan,
       startUrl: flow.startUrl,
     },

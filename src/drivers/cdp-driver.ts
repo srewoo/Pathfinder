@@ -54,6 +54,8 @@ import {
 } from '../core/cdp/cdp-client';
 import {
   countExpr,
+  DEEP_QUERY,
+  hoverHostExpr,
   focusExpr,
   pageTextExpr,
   readExpr,
@@ -70,6 +72,8 @@ const log = createLogger('cdp-driver');
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const POLL_MS = 100;
+/** Actions dispatched with the pointer, so a hover-revealed target must be hovered first. */
+const POINTER_ACTIONS = new Set(['click', 'double_click', 'hover', 'check', 'uncheck']);
 const NAVIGATE_TIMEOUT_MS = 20_000;
 const DOUBLE_CLICK_GAP_MS = 50;
 
@@ -143,6 +147,8 @@ export function createCdpDriver(opts: CdpDriverOptions): DriverWithCapabilities 
     );
     let handle: ElementHandle | null = null;
     let scrolled = false;
+    // Row actions revealed only by `tr:hover` need a real pointer over the row.
+    let hovered = !POINTER_ACTIONS.has(action);
 
     for (;;) {
       const raw = await resolveRaw(loc);
@@ -157,6 +163,17 @@ export function createCdpDriver(opts: CdpDriverOptions): DriverWithCapabilities 
           previous = null;
           await delay(POLL_MS);
           continue;
+        }
+
+        if (!hovered && !raw.sample.visible) {
+          hovered = true;
+          const host = await evaluate<{ x: number; y: number } | null>(tabId, hoverHostExpr(raw.ref)).catch(() => null);
+          if (host) {
+            await dispatchHover(tabId, host.x, host.y);
+            previous = null;
+            await delay(POLL_MS);
+            continue;
+          }
         }
 
         const current = raw.sample;
@@ -546,7 +563,8 @@ async function sendRawCommand(tabId: number, method: string, params: object): Pr
 /** Resolve a `data-pf-ref` tagged node to a CDP objectId for DOM.* commands. */
 async function resolveObjectId(tabId: number, ref: string): Promise<string> {
   const result = (await chrome.debugger.sendCommand({ tabId }, 'Runtime.evaluate', {
-    expression: `document.querySelector('[data-pf-ref="${ref}"]')`,
+    // Frame-aware: a ref can be on an element inside a same-origin iframe.
+    expression: `(() => { ${DEEP_QUERY} return __deepQuery(document, '[data-pf-ref="${ref}"]'); })()`,
     returnByValue: false,
   })) as { result?: { objectId?: string } };
   const objectId = result?.result?.objectId;

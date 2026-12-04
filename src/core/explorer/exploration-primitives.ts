@@ -45,7 +45,9 @@ const PER_TARGET_BUDGET_MS = 2_000;
 /** Floor for an ordinary page. */
 const DEFAULT_PAGE_EXPLORATION_BUDGET_MS = 240_000; // 4 min
 /** Ceiling for an ordinary page. */
-const MAX_PAGE_EXPLORATION_BUDGET_MS = 480_000; // 8 min
+// Raised from 8 min: every page now clicks all of its controls (up to
+// DEFAULT_MAX_TARGETS), which at ~2 s each needs the exhaustive ceiling.
+const MAX_PAGE_EXPLORATION_BUDGET_MS = 900_000; // 15 min
 /** Floor for the anchored page when exhaustively covering every element. */
 const EXHAUSTIVE_PAGE_BUDGET_MS = 480_000; // 8 min
 /** Ceiling for exhaustive mode — 300 targets × 2s, with headroom. */

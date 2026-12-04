@@ -17,7 +17,9 @@
     "benchmark": "vitest run test/benchmark/",
     "evaluate": "vitest run --config vitest.evaluation.config.ts",
     "evaluate:browser": "vitest run --config vitest.browser.config.ts",
-    "evaluate:model": "vitest run --config vitest.model.config.ts"
+    "evaluate:model": "vitest run --config vitest.model.config.ts",
+    "evaluate:planner-ab": "vitest run --config vitest.planner-ab.config.ts",
+    "evaluate:driver": "vitest run --config vitest.driver.config.ts"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible-mono": "5.3.0",

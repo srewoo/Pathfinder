@@ -109,3 +109,35 @@ describe('iconClassesOf', () => {
     expect(iconClassesOf(document.querySelector('div') as HTMLElement).length).toBeLessThanOrEqual(8);
   });
 });
+
+/**
+ * Measured on a live app: the whole page content sits inside
+ * `<div class="render-view" role="region" tabindex="0">` (a focusable scroll
+ * container). Treating every focusable ancestor as "already inside a control"
+ * made every pointer-cursor element on the page invisible to the scanner —
+ * sortable headers included.
+ */
+describe('focusable containers are not controls', () => {
+  it('given a clickable th inside a focusable region then it still qualifies', () => {
+    document.body.innerHTML = `<div role="region" tabindex="0"><table><thead><tr>
+      <th id="h" style="cursor:pointer"><div>Name</div></th></tr></thead></table></div>`;
+    expect(isPseudoClickable(document.getElementById('h')!)).toBe(true);
+  });
+
+  it('given a clickable span inside a plain tabindex=0 div then it still qualifies', () => {
+    document.body.innerHTML = `<div tabindex="0"><span id="s" style="cursor:pointer">0/3</span></div>`;
+    expect(isPseudoClickable(document.getElementById('s')!)).toBe(true);
+  });
+
+  it('given a clickable span inside a real button then it does NOT qualify (the button is the control)', () => {
+    document.body.innerHTML = `<button><span id="s" style="cursor:pointer">Save</span></button>`;
+    expect(isPseudoClickable(document.getElementById('s')!)).toBe(false);
+  });
+
+  it('given a clickable span inside a role=tab or role=option then it does NOT qualify', () => {
+    document.body.innerHTML = `<div role="tab" tabindex="0"><span id="a" style="cursor:pointer">Tab</span></div>
+      <div role="option"><span id="b" style="cursor:pointer">Opt</span></div>`;
+    expect(isPseudoClickable(document.getElementById('a')!)).toBe(false);
+    expect(isPseudoClickable(document.getElementById('b')!)).toBe(false);
+  });
+});

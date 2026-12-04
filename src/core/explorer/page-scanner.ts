@@ -196,7 +196,9 @@ export async function scanConditionalFields(tabId: number): Promise<Array<{ fiel
 }
 
 const CLICKABLE_TAGS = new Set(['button', 'a']);
-const CLICKABLE_ROLES = new Set(['button', 'tab', 'menuitem', 'link']);
+// `combobox` here is never an <input> (FORM_TAGS is filtered first): it is the
+// visible trigger of a select built on a hidden input, emitted by the scanner.
+const CLICKABLE_ROLES = new Set(['button', 'tab', 'menuitem', 'link', 'combobox']);
 const FORM_TAGS = new Set(['input', 'select', 'textarea']);
 
 export interface ExplorationTargetOptions {
@@ -206,8 +208,24 @@ export interface ExplorationTargetOptions {
    * tester out, or trigger billing-side effects, so we skip them by default.
    */
   includeDangerous?: boolean;
-  /** Maximum number of click targets to return. Default 100. */
+  /** Maximum number of click targets to return. Default DEFAULT_MAX_TARGETS. */
   maxTargets?: number;
+  /**
+   * Click radios, switches and checkboxes OUTSIDE tables/lists (view switchers
+   * like "Teams / Individuals", settings switches). Set for read-only runs only:
+   * there a toggle that saves on change is refused at the network, so the click
+   * reveals the alternate view without changing anything. Row checkboxes stay
+   * with the selection probe, which resets them.
+   */
+  includeStateToggles?: boolean;
+}
+
+const STATE_TOGGLE_INPUT_TYPES = new Set(['radio', 'checkbox']);
+const STATE_TOGGLE_ROLES = new Set(['radio', 'switch', 'checkbox']);
+
+function isStateToggle(el: InteractiveElement): boolean {
+  if (el.inDataRegion) return false;
+  return (el.tag === 'input' && STATE_TOGGLE_INPUT_TYPES.has(el.type ?? '')) || STATE_TOGGLE_ROLES.has(el.role ?? '');
 }
 
 /**
@@ -258,6 +276,15 @@ export interface TargetPartition {
 }
 
 /**
+ * Click targets per page when not in exhaustive mode. Was 100, which left most
+ * controls of a dense page (a 30-row table carries ~90 row actions) unclicked.
+ * Matches the exhaustive cap so both modes cover the same elements; the page
+ * time budget, not this number, is what normally ends a pass, and a truncated
+ * pass is resumed rather than recorded as complete.
+ */
+export const DEFAULT_MAX_TARGETS = 300;
+
+/**
  * Choose click targets, and account for everything withheld.
  *
  * Returns the withheld sets rather than silently dropping them: a crawler that
@@ -269,7 +296,7 @@ export function partitionExplorationTargets(
   visited: Set<string>,
   options: ExplorationTargetOptions = {}
 ): TargetPartition {
-  const { includeDangerous = false, maxTargets = 100 } = options;
+  const { includeDangerous = false, maxTargets = DEFAULT_MAX_TARGETS, includeStateToggles = false } = options;
 
   // NOTE: off-viewport-but-rendered elements ARE included — the click action
   // scrolls them into view first. We only require them to be clickable; the
@@ -278,6 +305,7 @@ export function partitionExplorationTargets(
   const clickable = elements.filter((el) => {
     if (visited.has(el.selector)) return false;
     if (el.disabled) return false;
+    if (includeStateToggles && isStateToggle(el)) return true;
     if (FORM_TAGS.has(el.tag)) return false;
     return CLICKABLE_TAGS.has(el.tag) || CLICKABLE_ROLES.has(el.role ?? '') || isFocusableWidget(el);
   });
@@ -351,63 +379,28 @@ export function partitionExplorationTargets(
 }
 
 /**
- * Most stay-on-page controls added back to an AI-ranked target list.
+ * Union an AI-ranked target list with every gated target it left out.
  *
- * Agent mode exists to keep the per-page cost down, so the union has to be
- * bounded or it defeats the point. Ten covers the button clusters seen in
- * practice; the shortfall is reported rather than silently dropped.
+ * The ranker decides ORDER, never existence: its picks run first (while the page
+ * budget is healthiest) and every remaining control that passed the safety
+ * gate — links, tabs, menu items, widgets, buttons — runs after. Earlier this
+ * added back at most ten buttons, so on a dense page most controls were never
+ * touched and the page still read as explored.
+ *
+ * Drawn from the ALREADY-GATED partition, so the safety classifier's refusals
+ * (destructive, session-ending) are inherited rather than re-litigated. The
+ * partition's own target cap is what bounds the total; `maxAdded` exists for
+ * callers that need a tighter bound, and any shortfall is reported.
  */
-export const MAX_REVEAL_CANDIDATES_ADDED = 10;
-
-/**
- * Does clicking this stay on the page, and could it therefore reveal something?
- *
- * Links, tabs and menu items navigate or switch view, and the explorer already
- * handles those through its own paths. A `<button>` is the control that swaps
- * fields into the page in place — which is the case the reveal capture exists
- * for, and the one that is invisible until it is clicked.
- */
-function isRevealCandidate(el: InteractiveElement): boolean {
-  if (el.tag === 'a') return false;
-  const role = el.role ?? '';
-  if (role === 'link' || role === 'tab' || role === 'menuitem') return false;
-  return el.tag === 'button' || role === 'button';
-}
-
-export interface RevealUnion<T> {
-  targets: T[];
-  /** How many stay-on-page controls were added back to the AI's list. */
-  added: number;
-  /** Candidates left out because the cap was reached. */
-  omitted: number;
-}
-
-/**
- * Union an AI-ranked target list with the stay-on-page controls it left out.
- *
- * Agent mode replaced the deterministic target list with the model's picks
- * outright, so a `<button>` the model did not happen to rank was never clicked
- * — and a form that only exists after that click was therefore never captured.
- * A ranking model deciding which elements are *interesting* is a reasonable
- * cost control; it is not a reasonable way to decide which elements *exist*.
- *
- * `ranked` comes first so the model's ordering is preserved and its picks are
- * tried while the page budget is still healthy.
- */
-export function unionWithRevealCandidates<T>(
+export function completeWithUnrankedTargets<T>(
   ranked: readonly T[],
   gatedCandidates: readonly InteractiveElement[],
   selectorOf: (item: T) => string,
   toTarget: (el: InteractiveElement) => T,
-  maxAdded = MAX_REVEAL_CANDIDATES_ADDED
-): RevealUnion<T> {
+  maxAdded = Number.POSITIVE_INFINITY
+): { targets: T[]; added: number; omitted: number } {
   const alreadyRanked = new Set(ranked.map(selectorOf));
-  // Drawn from the ALREADY-GATED list, so the safety classifier's refusals are
-  // inherited rather than re-litigated here.
-  const missing = gatedCandidates.filter(
-    (el) => isRevealCandidate(el) && !alreadyRanked.has(el.selector)
-  );
-
+  const missing = gatedCandidates.filter((el) => !alreadyRanked.has(el.selector));
   const added = missing.slice(0, maxAdded);
   return {
     targets: [...ranked, ...added.map(toTarget)],

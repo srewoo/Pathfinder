@@ -6,7 +6,8 @@
  * reveal NEW functionality — forms, modals, navigation paths, settings panels, etc.
  *
  * The AI returns a prioritised list (up to MAX_AI_ACTIONS). The explorer clicks
- * only those, in priority order, dramatically improving signal-to-noise.
+ * those first, then every other safe control on the page — ranking decides
+ * order, not coverage.
  * One AI call per page.
  */
 
@@ -17,7 +18,10 @@ import { parseJSON, isAgentActionsShape } from '../ai/validators';
 import { createLogger } from '../../utils/logger';
 
 const log = createLogger('action-ranker');
-const MAX_AI_ACTIONS = 20;
+/** The ranker orders the work; every gated target is still clicked afterwards. */
+const MAX_AI_ACTIONS = 60;
+/** Elements shown to the ranker (was 100 — dense pages lost the rest from ranking). */
+const MAX_RANKER_CANDIDATES = 300;
 
 export interface AgentAction {
   selector: string;
@@ -64,7 +68,7 @@ export async function getAgentActions(
   if (candidates.length === 0) return [];
 
   const elementList = [...candidates.filter((el) => el.visible), ...candidates.filter((el) => !el.visible)]
-    .slice(0, 100) // stay within token budget
+    .slice(0, MAX_RANKER_CANDIDATES) // stay within token budget
     .map((el, i) => {
       const label = el.ariaLabel || el.text || '';
       const testId = el.testId ? ` data-testid="${el.testId}"` : '';

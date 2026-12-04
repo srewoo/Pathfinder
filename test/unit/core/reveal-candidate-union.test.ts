@@ -11,10 +11,7 @@
  * control. Deciding which elements *exist* is not.
  */
 import { describe, it, expect } from 'vitest';
-import {
-  unionWithRevealCandidates,
-  MAX_REVEAL_CANDIDATES_ADDED,
-} from '../../../src/core/explorer/page-scanner';
+import { completeWithUnrankedTargets } from '../../../src/core/explorer/page-scanner';
 import type { InteractiveElement } from '../../../src/storage/schemas';
 
 function el(over: Partial<InteractiveElement> = {}): InteractiveElement {
@@ -43,7 +40,7 @@ const toTarget = (e: InteractiveElement): Target => ({
 });
 
 function union(ranked: Target[], gated: InteractiveElement[], max?: number) {
-  return unionWithRevealCandidates(ranked, gated, selectorOf, toTarget, max);
+  return completeWithUnrankedTargets(ranked, gated, selectorOf, toTarget, max);
 }
 
 describe('the reveal trigger survives an AI ranking that omits it', () => {
@@ -82,23 +79,18 @@ describe('the reveal trigger survives an AI ranking that omits it', () => {
   });
 });
 
-describe('only stay-on-page controls are added', () => {
-  // Links, tabs and menu items navigate or switch view; the explorer already
-  // reaches those through its own paths, and adding them back would double the
-  // work agent mode exists to avoid.
+describe('every gated target is covered, not only buttons', () => {
+  // Agent mode only ORDERS the work now: a link, tab or menu item the model did
+  // not rank is still clicked after its picks. Dropping them made a page look
+  // explored when most of its controls were never touched.
   it.each([
     ['a link', el({ selector: '#link', tag: 'a' })],
     ['a role=link', el({ selector: '#rl', tag: 'span', role: 'link' })],
     ['a tab', el({ selector: '#tab', tag: 'div', role: 'tab' })],
     ['a menu item', el({ selector: '#mi', tag: 'div', role: 'menuitem' })],
-  ])('given_%s_then_it_is_not_added_back', (_name, candidate) => {
-    expect(union([], [candidate]).added).toBe(0);
-  });
-
-  it.each([
     ['a button element', el({ selector: '#b', tag: 'button' })],
     ['a role=button', el({ selector: '#rb', tag: 'div', role: 'button' })],
-  ])('given_%s_then_it_is_added_back', (_name, candidate) => {
+  ])('given_%s_the_ranker_omitted_then_it_is_added', (_name, candidate) => {
     expect(union([], [candidate]).added).toBe(1);
   });
 });
@@ -119,38 +111,19 @@ describe('safety refusals are inherited, not re-litigated', () => {
   });
 });
 
-describe('the union is bounded and says when it truncates', () => {
-  const many = Array.from({ length: MAX_REVEAL_CANDIDATES_ADDED + 4 }, (_, i) =>
-    el({ selector: `#b${i}` })
-  );
+describe('coverage is complete by default and an explicit cap still reports', () => {
+  const many = Array.from({ length: 250 }, (_, i) => el({ selector: `#b${i}` }));
 
-  // Agent mode exists to keep the per-page cost down; an unbounded union would
-  // defeat it.
-  it('given_more_candidates_than_the_cap_then_only_the_cap_is_added', () => {
-    const result = union([], many);
-    expect(result.added).toBe(MAX_REVEAL_CANDIDATES_ADDED);
+  it('given_many_unranked_targets_and_no_cap_then_all_of_them_are_added', () => {
+    const result = union([{ selector: '#r1' }], many);
+    expect(result.added).toBe(250);
+    expect(result.omitted).toBe(0);
+    expect(result.targets).toHaveLength(251);
   });
 
-  // A cap that drops candidates has to report the shortfall, or a page with
-  // many buttons looks fully explored when it was not.
-  it('given_the_cap_is_reached_then_the_shortfall_is_reported', () => {
-    expect(union([], many).omitted).toBe(4);
-  });
-
-  it('given_fewer_candidates_than_the_cap_then_nothing_is_omitted', () => {
-    expect(union([], [el()]).omitted).toBe(0);
-  });
-
-  it('given_an_explicit_cap_then_it_is_respected', () => {
+  it('given_an_explicit_cap_then_it_is_respected_and_the_shortfall_reported', () => {
     const result = union([], many, 2);
     expect(result.added).toBe(2);
     expect(result.omitted).toBe(many.length - 2);
-  });
-
-  // The whole point of bounding it: the total stays predictable.
-  it('given_a_cap_then_the_target_count_never_exceeds_ranked_plus_the_cap', () => {
-    const ranked = [{ selector: '#r1' }, { selector: '#r2' }];
-    const result = union(ranked, many);
-    expect(result.targets.length).toBeLessThanOrEqual(ranked.length + MAX_REVEAL_CANDIDATES_ADDED);
   });
 });

@@ -6,7 +6,7 @@
  * required, type, options). These tests are deterministic — no AI call needed.
  */
 
-import type { FormField, FormSubmissionOutcome, TestCase } from '../../storage/schemas';
+import type { ExecutionStep, FormField, FormSubmissionOutcome, TestCase } from '../../storage/schemas';
 import { generateId } from '../../utils/hash';
 import { testCaseDB } from '../../storage/indexed-db';
 
@@ -381,6 +381,8 @@ export async function saveConstraintTests(
       flowSignature,
       source: 'generated',
       steps: buildStepsFromSpec(spec),
+      stepLocators: [spec.fieldSelector, spec.submitSelector ?? null, oracleSelector(spec) ?? null],
+      preplan: buildConstraintPreplan(spec),
       startUrl,
       status: 'pending',
       createdAt: new Date().toISOString(),
@@ -389,6 +391,34 @@ export async function saveConstraintTests(
     saved.push(testCase);
   }
   return saved;
+}
+
+function oracleSelector(spec: ConstraintTestSpec): string | undefined {
+  if (spec.customVerify) return undefined;
+  return spec.expectError ? spec.observedErrorSelector : spec.observedSuccessSelector;
+}
+
+/**
+ * The spec already names the field, the submit control and the observed
+ * oracle, so the test can run verbatim with no LLM — but only when all three
+ * were observed. Anything inferred ("Submit the form", a hinted error) is left
+ * for the planner to resolve.
+ */
+export function buildConstraintPreplan(spec: ConstraintTestSpec): ExecutionStep[] | undefined {
+  const oracle = oracleSelector(spec);
+  if (!spec.submitSelector || !oracle) return undefined;
+
+  const fill: ExecutionStep = spec.testValue === ''
+    ? { order: 1, action: 'clear', selector: spec.fieldSelector, description: `Leave the "${spec.fieldLabel}" field empty` }
+    : { order: 1, action: 'type', selector: spec.fieldSelector, value: spec.testValue, description: `Enter "${spec.testValue}" in the "${spec.fieldLabel}" field` };
+
+  const message = spec.expectError ? spec.observedErrorMessage : spec.observedSuccessMessage;
+  const kind = spec.expectError ? 'error' : 'success message';
+  const verify: ExecutionStep = message
+    ? { order: 3, action: 'assert', selector: oracle, assertType: 'text', assertExpected: message, description: `Verify the ${kind} "${message}" is shown` }
+    : { order: 3, action: 'assert', selector: oracle, assertType: 'visible', description: `Verify the ${kind} is shown` };
+
+  return [fill, { order: 2, action: 'click', selector: spec.submitSelector, description: 'Submit the form' }, verify];
 }
 
 function buildStepsFromSpec(spec: ConstraintTestSpec): string[] {

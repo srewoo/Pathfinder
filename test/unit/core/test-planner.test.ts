@@ -21,11 +21,17 @@ vi.mock('../../../src/core/explorer/page-scanner', () => ({
   getPageSnapshot: vi.fn(),
 }));
 
-vi.mock('../../../src/core/explorer/interaction-graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue(undefined),
+vi.mock('../../../src/core/explorer/interaction-graph', () => {
+  // Generation reads the shell-separated projection; it delegates here so a
+  // test that stubs loadGraph's graph drives both.
+  const loadGraph = vi.fn().mockResolvedValue(undefined);
+  return {
+    loadGraph,
+    loadGraphForGeneration: vi.fn((...args: unknown[]) => loadGraph(...args)),
   extractFormFieldsStructured: vi.fn().mockReturnValue('No form fields captured.'),
   serializeNavigationMap: vi.fn().mockReturnValue('No navigation map available.'),
-}));
+  };
+});
 
 vi.mock('../../../src/core/flow/flow-store', () => ({
   getAllFlows: vi.fn().mockResolvedValue([]),

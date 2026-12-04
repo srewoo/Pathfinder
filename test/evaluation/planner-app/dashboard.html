@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Acme Workspace</title>
+<!--
+  Planner A/B fixture: a dense, already-logged-in SPA.
+
+  Built to look like real product markup rather than a tutorial page: build-hashed
+  class names, icon-only row actions, a label-wrapped form without ids, a
+  disabled-until-valid submit, and ~150 interactive elements. Ground truth lives
+  in window.__app so a harness can check outcomes without trusting the planner.
+  No login page exists: the session is assumed, as in the product.
+-->
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 0; }
+  .sc-hdr-9f2a { display: flex; gap: 12px; padding: 8px 16px; background: #222; color: #fff; align-items: center; }
+  .sc-hdr-9f2a a { color: #fff; }
+  .css-1x8q { padding: 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #ddd; padding: 4px 8px; text-align: left; }
+  .jss42 { border: 0; background: none; cursor: pointer; padding: 2px 6px; }
+  .Modal_root__a1b2 { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; }
+  .Modal_panel__c3d4 { background: #fff; padding: 16px; width: 360px; display: flex; flex-direction: column; gap: 8px; }
+  .Toast_root__e5f6 { position: fixed; bottom: 16px; right: 16px; background: #135; color: #fff; padding: 8px 12px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="sc-hdr-9f2a">
+  <strong>Acme</strong>
+  <a href="#home">Home</a>
+  <a href="#projects">Projects</a>
+  <a href="#reports">Reports</a>
+  <a href="#settings">Settings</a>
+  <span style="flex:1"></span>
+  <span>Dana Ruiz</span>
+  <button class="jss42 sc-avt-77c1" aria-haspopup="menu" style="color:#fff"><i class="bi-person-circle"></i>●</button>
+</header>
+
+<main class="css-1x8q">
+  <section data-view="home"><h1>Welcome back, Dana</h1><p>Pick a section above.</p></section>
+
+  <section data-view="projects" hidden>
+    <h1>Projects</h1>
+    <div style="display:flex; gap:8px; margin-bottom:8px">
+      <input class="sc-srch-1b" placeholder="Search projects">
+      <select class="sc-flt-2c">
+        <option value="all">All statuses</option>
+        <option value="active">Active</option>
+        <option value="archived">Archived</option>
+      </select>
+      <button class="sc-btn-3d kXyZq"><i class="bi-plus"></i> New project</button>
+    </div>
+    <table><thead><tr><th>Name</th><th>Owner</th><th>Status</th><th></th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section data-view="project" hidden><h1 class="sc-ttl-4e"></h1><p>Project overview.</p><a href="#projects">Back to projects</a></section>
+
+  <section data-view="reports" hidden>
+    <h1>Reports</h1>
+    <button class="sc-btn-3d">Export CSV</button> <button class="sc-btn-3d">Refresh</button>
+  </section>
+
+  <section data-view="settings" hidden>
+    <h1>Settings</h1>
+    <div><span>Email notifications</span> <div role="switch" tabindex="0" aria-checked="true" class="sc-sw-5f" data-key="emailNotifications">◉</div></div>
+    <div><span>Weekly digest</span> <div role="switch" tabindex="0" aria-checked="false" class="sc-sw-5f" data-key="weeklyDigest">○</div></div>
+    <div><span>Dark mode</span> <div role="switch" tabindex="0" aria-checked="false" class="sc-sw-5f" data-key="darkMode">○</div></div>
+    <button class="sc-btn-3d sc-save-6a">Save settings</button>
+  </section>
+</main>
+
+<div class="Modal_root__a1b2" hidden data-modal="create">
+  <div class="Modal_panel__c3d4" role="dialog" aria-modal="true">
+    <h2>Create project</h2>
+    <label>Name <input class="sc-in-7b"></label>
+    <label>Description <textarea class="sc-ta-8c"></textarea></label>
+    <fieldset><legend>Visibility</legend>
+      <label><input type="radio" name="vis" value="private" checked> Private</label>
+      <label><input type="radio" name="vis" value="team"> Team</label>
+    </fieldset>
+    <label>Template <select class="sc-tpl-9d">
+      <option value="blank">Blank</option><option value="kanban">Kanban</option><option value="scrum">Scrum</option>
+    </select></label>
+    <div><button class="sc-btn-3d sc-cnl-0e">Cancel</button> <button class="sc-btn-3d sc-sub-1f" disabled>Create</button></div>
+  </div>
+</div>
+
+<div class="Modal_root__a1b2" hidden data-modal="edit">
+  <div class="Modal_panel__c3d4" role="dialog" aria-modal="true">
+    <h2>Edit project</h2>
+    <label>Name <input class="sc-in-2g"></label>
+    <div><button class="sc-btn-3d sc-cnl-3h">Cancel</button> <button class="sc-btn-3d sc-sv-4i">Save</button></div>
+  </div>
+</div>
+
+<div class="Toast_root__e5f6" hidden role="status"></div>
+
+<script src="dashboard.js"></script>
+</body>
+</html>

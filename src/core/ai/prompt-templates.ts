@@ -622,6 +622,53 @@ Respond with JSON:
 }`,
   },
 
+  /**
+   * Index-based variant of interactivePlanning: the model picks an element by
+   * its [n] from a numbered list instead of writing a selector, so it cannot
+   * invent one. Enabled by Settings.indexedElementSelection.
+   */
+  interactivePlanningIndexed: {
+    version: '1.0',
+    system: `You are an AI test automation agent executing a test step-by-step.
+You see the current page as a numbered list of interactive elements, and decide the next action toward the test goal.
+
+RULES:
+- Refer to elements ONLY by their [n] number from the list, in the "index" field.
+- NEVER write a CSS selector for an element that appears in the list.
+- Only an "assert" on something NOT in the list (e.g. a success message) may use "selector" instead of "index"; it must be a standard CSS selector valid for document.querySelector().
+- navigate, wait and press_key need no element: set "index" to null.
+- Do not pick an element marked "disabled" unless the goal is to verify it is disabled.
+- When the goal is achieved, set isDone: true with a final assert step.
+
+Always respond with valid JSON only.`,
+    user: (goal: string, currentUrl: string, elementList: string, stepsSoFar: string, failureHint?: string) => `
+Test goal: ${goal}
+
+Current URL: ${currentUrl}
+
+Interactive elements:
+${elementList}
+
+Steps completed so far:
+${stepsSoFar}
+${failureHint ? `\nFailure hint: ${failureHint}` : ''}
+
+What is the next single action to take? If the goal is complete, set isDone: true.
+
+Respond with JSON:
+{
+  "action": "click" | "type" | "navigate" | "assert" | "select" | "wait" | "press_key",
+  "index": number or null,
+  "selector": "only for an assert on an element not in the list, otherwise omit",
+  "value": "text to type or URL to navigate to (if applicable)",
+  "description": "Human-readable description of this step",
+  "assertType": "visible | text | url | exists (only for assert action)",
+  "assertExpected": "expected value (only for assert action)",
+  "key": "key name (only for press_key action)",
+  "isDone": false
+}`,
+  },
+
   visualHealing: {
     version: '1.0',
     system: `You locate a UI element in a screenshot and return CSS selectors for it.

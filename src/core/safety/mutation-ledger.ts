@@ -20,6 +20,10 @@ export interface LedgerEntry {
   rule?: 'origin' | 'method';
   /** Response status, when observed. Absent for aborted requests. */
   status?: number;
+  /** Tab that issued it — exploration runs several tabs against one ledger. */
+  tabId?: number;
+  /** GraphQL operation name, when the request named one. Never variables. */
+  operation?: string;
 }
 
 export interface MutationLedger {

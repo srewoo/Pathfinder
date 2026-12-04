@@ -149,32 +149,28 @@ export const CDP_MODIFIERS = { Alt: 1, Ctrl: 2, Control: 2, Meta: 4, Cmd: 4, Com
  * Dispatch a trusted keyboard key press via CDP Input.dispatchKeyEvent.
  *
  * `modifiers` is the CDP modifier bitmask (Alt=1, Ctrl=2, Meta=4, Shift=8).
- * The `char` event (which produces text input) is only fired for a bare
- * single character with no modifiers held — otherwise Ctrl+A would type "a".
+ *
+ * Text is carried by the key-down alone: Chrome inserts the `text` of a
+ * `keyDown`, so a following `char` event inserted it again ("Room" typed as
+ * "RRoooomm"). A press that must not insert anything — a named key, or a chord
+ * like Ctrl+A — is a `rawKeyDown` with no text. Shift alone still types
+ * (it produces the capital the caller passed).
  */
 export async function dispatchKeyPress(tabId: number, key: string, text?: string, modifiers = 0): Promise<void> {
   const keyCode = key.length === 1 ? key.toUpperCase().charCodeAt(0) : KEY_CODES[key] ?? 0;
   const code = key.length === 1 ? `Key${key.toUpperCase()}` : key;
+  const chordHeld = (modifiers & ~CDP_MODIFIERS.Shift) !== 0;
+  const insert = chordHeld ? '' : key.length === 1 ? text ?? key : KEY_TEXT[key] ?? '';
 
   await sendCommand(tabId, 'Input.dispatchKeyEvent', {
-    type: 'keyDown',
+    type: insert ? 'keyDown' : 'rawKeyDown',
     key,
     code,
     windowsVirtualKeyCode: keyCode,
     nativeVirtualKeyCode: keyCode,
     modifiers,
-    text: text ?? (key.length === 1 ? key : ''),
+    ...(insert ? { text: insert, unmodifiedText: insert } : {}),
   });
-
-  // Only emit the text-producing `char` event for an unmodified single char.
-  if (key.length === 1 && modifiers === 0) {
-    await sendCommand(tabId, 'Input.dispatchKeyEvent', {
-      type: 'char',
-      key,
-      text: text ?? key,
-      unmodifiedText: key,
-    });
-  }
 
   await sendCommand(tabId, 'Input.dispatchKeyEvent', {
     type: 'keyUp',
@@ -755,6 +751,13 @@ export interface ElementState {
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
+
+/**
+ * Text Chrome expects on named keys that produce input. Enter needs "\r":
+ * without it the press fires no keypress, so a form is never implicitly
+ * submitted and "press Enter to search" silently does nothing.
+ */
+const KEY_TEXT: Record<string, string> = { Enter: '\r' };
 
 const KEY_CODES: Record<string, number> = {
   Enter: 13,

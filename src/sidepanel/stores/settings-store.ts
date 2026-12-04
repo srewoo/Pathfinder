@@ -61,6 +61,7 @@ interface SettingsState extends Settings {
   setRetainResponseBodies: (value: boolean) => Promise<void>;
   setAgentMode: (value: boolean) => Promise<void>;
   setPlanningMode: (mode: PlanningMode) => Promise<void>;
+  setIndexedElementSelection: (value: boolean) => Promise<void>;
   /** Keep the key on disk ('persistent') or only for this browser session. */
   setApiKeyStorage: (mode: ApiKeyStorage) => Promise<void>;
   /**
@@ -106,6 +107,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   retainResponseBodies: false,
   agentMode: true,
   planningMode: 'auto' as PlanningMode,
+  indexedElementSelection: false,
   apiKeyStorage: 'persistent' as ApiKeyStorage,
   apiBaseUrl: undefined,
   redactPii: true,
@@ -267,6 +269,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     await get().save();
   },
 
+  setIndexedElementSelection: async (indexedElementSelection) => {
+    set({ indexedElementSelection });
+    await get().save();
+  },
+
   checkBuiltinModel: async () => {
     set({ keyTest: { state: 'testing' } });
     try {
@@ -400,6 +407,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       setRetainResponseBodies: _rrb,
       setAgentMode: _am,
       setPlanningMode: _pm,
+      setIndexedElementSelection: _ies,
       setApiKeyStorage: _aks,
       setApiBaseUrl: _abu,
       setRedactPii: _rp,

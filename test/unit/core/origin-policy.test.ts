@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   createPolicy,
   decide,
+  isGraphQLRead,
   isMutating,
   isOriginAllowed,
   isPageCritical,
@@ -293,5 +294,85 @@ describe('embedded frames are not the crawler leaving the app', () => {
       appOnly
     );
     expect(d.allow).toBe(false);
+  });
+});
+
+/**
+ * GraphQL reads arrive as POST. Treating every POST as a write blocked a real
+ * app's data queries in read-only exploration, so the page never loaded:
+ *   POST https://dsr-svc-csv-internal…/core/graphql?operationName=rooms
+ * A GraphQL `query` is a read by definition — but only a body we can parse and
+ * see is all queries may be let through. Anything else stays refused.
+ */
+describe('isGraphQLRead', () => {
+  const body = (b: unknown) => JSON.stringify(b);
+
+  it('given an explicit query operation then it is a read', () => {
+    expect(isGraphQLRead(body({ operationName: 'rooms', query: 'query rooms($q: String) { rooms(q: $q) { id } }' }))).toBe(true);
+  });
+
+  it('given query shorthand braces then it is a read', () => {
+    expect(isGraphQLRead(body({ query: '  { viewer { id } }' }))).toBe(true);
+  });
+
+  it('given a leading comment before the query then it is still a read', () => {
+    expect(isGraphQLRead(body({ query: '# fetch rooms\nquery R { rooms { id } }' }))).toBe(true);
+  });
+
+  it('given a batch of only queries then it is a read', () => {
+    expect(isGraphQLRead(body([{ query: 'query A { a }' }, { query: '{ b }' }]))).toBe(true);
+  });
+
+  it('given a mutation then it is NOT a read', () => {
+    expect(isGraphQLRead(body({ query: 'mutation createRoom { createRoom { id } }' }))).toBe(false);
+  });
+
+  it('given a subscription then it is NOT a read', () => {
+    expect(isGraphQLRead(body({ query: 'subscription S { roomChanged { id } }' }))).toBe(false);
+  });
+
+  it('given a document that defines a query AND a mutation then it is NOT a read (operationName could select either)', () => {
+    expect(isGraphQLRead(body({ operationName: 'A', query: 'query A { a } mutation B { b }' }))).toBe(false);
+  });
+
+  it('given a batch containing one mutation then it is NOT a read', () => {
+    expect(isGraphQLRead(body([{ query: 'query A { a }' }, { query: 'mutation B { b }' }]))).toBe(false);
+  });
+
+  it('given a persisted query with only a hash then it is NOT a read (the operation cannot be seen)', () => {
+    expect(isGraphQLRead(body({ operationName: 'rooms', extensions: { persistedQuery: { version: 1, sha256Hash: 'abc' } } }))).toBe(false);
+  });
+
+  it('given a missing, non-JSON or non-GraphQL body then it is NOT a read', () => {
+    for (const b of [undefined, '', 'name=x', body({ name: 'x' }), body(null), body([])]) {
+      expect(isGraphQLRead(b), String(b)).toBe(false);
+    }
+  });
+});
+
+describe('decide — GraphQL reads in a read-only run', () => {
+  const policy = createPolicy({ allowedOrigins: ['https://app.example.com'] });
+  const query = JSON.stringify({ query: 'query rooms { rooms { id } }' });
+  const mutation = JSON.stringify({ query: 'mutation del { deleteRoom(id: 1) }' });
+
+  it('given a same-origin GraphQL query POST then it is allowed', () => {
+    expect(decide({ url: 'https://app.example.com/graphql', method: 'POST', resourceType: 'Fetch', body: query }, policy).allow).toBe(true);
+  });
+
+  it('given an off-allowlist GraphQL query POST then it is allowed as the page\'s own read', () => {
+    expect(decide({ url: 'https://api.example.net/graphql', method: 'POST', resourceType: 'Fetch', body: query }, policy).allow).toBe(true);
+  });
+
+  it('given a GraphQL mutation POST then it is refused on and off the allowlist', () => {
+    expect(decide({ url: 'https://app.example.com/graphql', method: 'POST', resourceType: 'Fetch', body: mutation }, policy).allow).toBe(false);
+    expect(decide({ url: 'https://api.example.net/graphql', method: 'POST', resourceType: 'Fetch', body: mutation }, policy).allow).toBe(false);
+  });
+
+  it('given a GraphQL query sent with PUT or DELETE then it is still refused (only POST carries GraphQL reads)', () => {
+    expect(decide({ url: 'https://app.example.com/graphql', method: 'DELETE', resourceType: 'Fetch', body: query }, policy).allow).toBe(false);
+  });
+
+  it('given a plain JSON POST then it is still refused in a read-only run', () => {
+    expect(decide({ url: 'https://app.example.com/api/rooms', method: 'POST', resourceType: 'Fetch', body: '{"name":"x"}' }, policy).allow).toBe(false);
   });
 });

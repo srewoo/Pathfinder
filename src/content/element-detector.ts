@@ -32,6 +32,9 @@ const INTERACTIVE_SELECTOR = [
 const PSEUDO_TAGS = new Set([
   'div', 'span', 'li', 'td', 'p', 'label', 'i', 'img', 'svg',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  // Sortable column headers: measured as a bare <th> with cursor:pointer and an
+  // onClick, no role and no inner button — four per table, none ever clicked.
+  'th',
 ]);
 
 /** Class fragments that mark an element as an icon. */
@@ -78,11 +81,28 @@ export function iconClassesOf(el: Element): string[] {
  * separate target, so the same control was clicked twice and the inventory was
  * inflated by one row per icon. Clicking the button already covers the icon.
  */
+/**
+ * Ancestors that ARE the control, so a pointer-cursor child is just part of it.
+ *
+ * Deliberately narrower than INTERACTIVE_SELECTOR: a bare `tabindex` makes a
+ * container focusable (a keyboard-scrollable region), not clickable. Measured on
+ * a live app whose page content all sat inside `<div role="region"
+ * tabindex="0">`, the broad check made every clickable span, cell and sortable
+ * header on the page invisible to the scanner.
+ */
+const CONTROL_ANCESTOR_SELECTOR = [
+  'button', 'a[href]', 'input', 'select', 'textarea', 'summary',
+  '[role="button"]', '[role="link"]', '[role="menuitem"]', '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]', '[role="tab"]', '[role="option"]', '[role="checkbox"]',
+  '[role="radio"]', '[role="switch"]', '[role="combobox"]', '[role="slider"]',
+  '[contenteditable="true"]',
+].join(',');
+
 function hasInteractiveAncestor(el: Element): boolean {
   try {
     let p = el.parentElement;
-    while (p && p !== document.body) {
-      if (p.matches?.(INTERACTIVE_SELECTOR)) return true;
+    while (p && p !== el.ownerDocument.body) {
+      if (p.matches?.(CONTROL_ANCESTOR_SELECTOR)) return true;
       p = p.parentElement;
     }
   } catch { /* ignore */ }
@@ -119,9 +139,7 @@ export function isPseudoClickable(el: Element): boolean {
   if (hasInteractiveAncestor(el)) return false;
   // Cheap signal first.
   if (el.hasAttribute('onclick')) return true;
-  let cursor = '';
-  try { cursor = getComputedStyle(el as HTMLElement).cursor; } catch { /* detached */ }
-  return cursor === 'pointer';
+  return startsPointerSurface(el);
 }
 
 /**
@@ -250,8 +268,13 @@ export function detectInteractiveElements(): InteractiveElement[] {
       // footers below the fold) are still kept in the inventory so callers
       // can scroll-into-view before clicking — they just won't be ranked as
       // top candidates.
-      const inDocument = rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
-      const inViewport = inDocument && rect.top < window.innerHeight && rect.bottom > 0;
+      const laidOut = rect.width > 0 && rect.height > 0 && style.display !== 'none';
+      // A row action hidden until the row is hovered (`tr:hover .actions
+      // {visibility: visible}`) is a real control: the driver hovers the row
+      // before clicking it. Kept, but never counted as on-screen.
+      const hoverRevealed = laidOut && style.visibility === 'hidden' && revealsOnRowHover(el);
+      const inDocument = laidOut && (style.visibility !== 'hidden' || hoverRevealed);
+      const inViewport = inDocument && !hoverRevealed && rect.top < window.innerHeight && rect.bottom > 0;
       const visible = inViewport;
       if (!inDocument) return true;
 
@@ -280,6 +303,9 @@ export function detectInteractiveElements(): InteractiveElement[] {
         testId: testId || undefined,
         disabled: isDisabled || undefined,
         name: name || undefined,
+        placeholder: el.getAttribute('placeholder') || undefined,
+        label: labelTextOf(el),
+        nearText: nearTextOf(el),
         contentEditable: isContentEditable || undefined,
         inDataRegion: inDataRegion(el) || undefined,
         // `.href` (not getAttribute) so it is absolute — a relative "logout"
@@ -300,6 +326,33 @@ export function detectInteractiveElements(): InteractiveElement[] {
     }
     return true;
   });
+
+  // Selects built on a hidden combobox input: offer the wrapper the user clicks.
+  for (const input of Array.from(document.querySelectorAll('input[role="combobox"]'))) {
+    if (elements.length >= ELEMENT_CAP) break;
+    const trigger = comboboxTriggerOf(input);
+    if (!trigger) continue;
+    const selector = generateSelector(trigger);
+    if (seen.has(selector)) continue;
+    seen.add(selector);
+    const rect = trigger.getBoundingClientRect();
+    elements.push({
+      selector,
+      tag: trigger.tagName.toLowerCase(),
+      role: 'combobox',
+      text: trigger.textContent?.trim().slice(0, 100) || undefined,
+      ariaLabel: input.getAttribute('aria-label') ?? undefined,
+      label: labelTextOf(input),
+      inDataRegion: inDataRegion(trigger) || undefined,
+      visible: rect.top < window.innerHeight && rect.bottom > 0,
+      position: {
+        x: Math.round(rect.left),
+        y: Math.round(rect.top),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+      },
+    });
+  }
 
   // Row-navigation targets last, deduped against the walk. A row cell is not
   // interactive by any DOM signal the walk understands, so it has to be derived
@@ -694,7 +747,84 @@ export function detectFormFields(): FormField[] {
   return fields;
 }
 
+/**
+ * A CSS selector that matches exactly `el` in its document.
+ *
+ * The readable strategies below (id, test id, aria-label, class, href…) are
+ * tried first, but a candidate is only returned if it is unique: a selector
+ * shared by every row's edit button made the scan keep one row and drop the
+ * rest, and made a plan built on it act on whichever row came first.
+ */
 export function generateSelector(el: Element): string {
+  const candidate = candidateSelector(el);
+  const local = matchesOnly(candidate, el) ? candidate : uniquePath(el);
+  // An element inside a same-origin iframe is unique only within the frame's
+  // document, so the selector names the frame first. ` >>> ` is resolved by the
+  // driver's page-side lookup (page-scripts DEEP_QUERY).
+  const frame = frameElementOf(el);
+  return frame ? `${generateSelector(frame)}${FRAME_SEPARATOR}${local}` : local;
+}
+
+/** Separator between a frame's selector and a selector inside that frame. */
+export const FRAME_SEPARATOR = ' >>> ';
+
+function frameElementOf(el: Element): Element | null {
+  try {
+    const view = el.ownerDocument.defaultView;
+    return view && view !== view.top ? view.frameElement : null;
+  } catch {
+    return null; // cross-origin parent — not reachable, and never scanned
+  }
+}
+
+function matchesOnly(selector: string, el: Element): boolean {
+  try {
+    const matches = el.ownerDocument.querySelectorAll(selector);
+    return matches.length === 1 && matches[0] === el;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Climb from `el` until the path is unique, stopping early at an ancestor whose
+ * own anchor (id, test id, role, stable class…) is unique on the page.
+ */
+function uniquePath(el: Element): string {
+  const doc = el.ownerDocument;
+  const parts: string[] = [];
+  let current: Element | null = el;
+  while (current && current !== doc.documentElement) {
+    const anchor = current === el ? null : getAnchorForElement(current);
+    let ancestorIsUnique = false;
+    try {
+      ancestorIsUnique = anchor !== null && doc.querySelectorAll(anchor).length === 1;
+    } catch {
+      // an anchor that does not parse is simply not used
+    }
+    parts.unshift(ancestorIsUnique ? anchor! : positional(current));
+    const path = parts.join(' > ');
+    if (matchesOnly(path, el)) return path;
+    current = current.parentElement;
+  }
+  return parts.join(' > ');
+}
+
+/** `tag.stableClass:nth-of-type(n)` — the class only for readability and healing. */
+function positional(el: Element): string {
+  const tag = el.tagName.toLowerCase();
+  const raw = el.className;
+  const cls = typeof raw === 'string'
+    ? raw.split(/\s+/).find((c) => c.length > 1 && !isUtilityClass(c))
+    : undefined;
+  const base = cls ? `${tag}.${CSS.escape(cls)}` : tag;
+  const parent = el.parentElement;
+  if (!parent) return base;
+  const sameTag = Array.from(parent.children).filter((s) => s.tagName === el.tagName);
+  return sameTag.length > 1 ? `${base}:nth-of-type(${sameTag.indexOf(el) + 1})` : base;
+}
+
+function candidateSelector(el: Element): string {
   // 1. ID — most stable
   if (el.id) return `#${CSS.escape(el.id)}`;
 
@@ -876,6 +1006,106 @@ function getAnchorForElement(el: Element): string | null {
     }
   }
 
+  return null;
+}
+
+/**
+ * The text a field's <label> contributes, without the field's own content: a
+ * label wrapping a <select> would otherwise read "Template Blank Kanban Scrum".
+ */
+function labelTextOf(el: Element): string | undefined {
+  const labels = (el as HTMLInputElement).labels;
+  const label = labels && labels.length > 0 ? labels[0] : null;
+  if (!label) return undefined;
+  let text = '';
+  label.childNodes.forEach((n) => {
+    if (n.nodeType === Node.TEXT_NODE) text += n.textContent ?? '';
+  });
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean ? clean.slice(0, 80) : undefined;
+}
+
+const HAS_WORD = /[\p{L}\p{N}]{2,}/u;
+const NEAR_TEXT_MAX_DEPTH = 3;
+const NEAR_TEXT_MAX_LENGTH = 60;
+
+/**
+ * Text near a control that has no readable name of its own.
+ *
+ * A switch rendered as "○" next to <span>Weekly digest</span>, or a "✎" button
+ * in a table row, is otherwise indistinguishable from its siblings — a planner
+ * picking by description chose the first switch on the page. Climbs a few
+ * ancestors until their text (excluding the control's own) contains a word,
+ * and drops glyph-only tokens (other icons in the same cell).
+ */
+export function nearTextOf(el: Element): string | undefined {
+  if (el.getAttribute('aria-label') || labelTextOf(el)) return undefined;
+  if (HAS_WORD.test(el.textContent ?? '')) return undefined;
+
+  let ancestor = el.parentElement;
+  for (let depth = 0; ancestor && depth < NEAR_TEXT_MAX_DEPTH; depth++, ancestor = ancestor.parentElement) {
+    const parts: string[] = [];
+    const walker = el.ownerDocument.createTreeWalker(ancestor, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!el.contains(n)) parts.push(n.textContent ?? '');
+    }
+    const words = parts.join(' ').split(/\s+/).filter((t) => HAS_WORD.test(t) || /[\p{L}\p{N}]/u.test(t));
+    const text = words.join(' ').trim();
+    if (HAS_WORD.test(text)) return text.slice(0, NEAR_TEXT_MAX_LENGTH);
+  }
+  return undefined;
+}
+
+/** Rows whose hover state reveals per-row actions. Kept in step with the driver's hover host. */
+const HOVER_HOST_SELECTOR = 'tr, [role="row"], li';
+
+/** Hidden now, but inside a visible row that a pointer hover would reveal it in. */
+function revealsOnRowHover(el: Element): boolean {
+  const host = el.closest(HOVER_HOST_SELECTOR);
+  if (!host || host === el) return false;
+  const style = getComputedStyle(host);
+  const rect = host.getBoundingClientRect();
+  return style.visibility !== 'hidden' && style.display !== 'none' && rect.width > 0 && rect.height > 0;
+}
+
+/**
+ * The surface a user clicks to open a select built on a hidden input.
+ *
+ * Design-system selects render `<input role="combobox">` (read-only at opacity
+ * 0, or visible for a searchable select) inside a styled wrapper. The input is a form field to the scanner and is
+ * never clicked, and the wrapper contains an interactive element so it is not
+ * a pseudo-clickable either — the dropdown was never opened. Returns the nearest
+ * pointer-cursor ancestor, which is what receives the user's click.
+ */
+/**
+ * True when `el` is where a pointer cursor begins, not where it is inherited.
+ *
+ * `cursor` is an inherited property, so every descendant of a clickable card,
+ * row or select wrapper also reports `pointer`. Counting them all turned one
+ * control into a dozen targets; the element that sets the cursor is the one a
+ * user clicks.
+ */
+function startsPointerSurface(el: Element): boolean {
+  try {
+    if (getComputedStyle(el).cursor !== 'pointer') return false;
+    const parent = el.parentElement;
+    return !parent || getComputedStyle(parent).cursor !== 'pointer';
+  } catch {
+    return false; // detached
+  }
+}
+
+export function comboboxTriggerOf(el: Element): Element | null {
+  if (el.tagName !== 'INPUT' || el.getAttribute('role') !== 'combobox') return null;
+  // Hidden read-only inputs and visible searchable selects alike: both open a
+  // listbox when their wrapper is clicked (measured: the "All" filter is the
+  // searchable kind). A plain text autocomplete keeps a text cursor on its
+  // wrapper, so the pointer-cursor requirement below leaves it alone.
+  let node = el.parentElement;
+  for (let depth = 0; node && depth < 4; depth++, node = node.parentElement) {
+    const rect = node.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0 && startsPointerSurface(node)) return node;
+  }
   return null;
 }
 

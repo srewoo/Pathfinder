@@ -1,4 +1,6 @@
 import type { InteractionGraph, PageNode, PageEdge, FormField, FormSubmissionOutcome } from '../../storage/schemas';
+import { separateAppShell, describeShellFields } from './app-shell';
+import { describePageObservations } from './page-observations';
 import { graphDB } from '../../storage/indexed-db';
 import { generateId } from '../../utils/hash';
 import { createLogger } from '../../utils/logger';
@@ -186,6 +188,16 @@ export async function loadGraph(): Promise<InteractionGraph | undefined> {
   return graph;
 }
 
+/**
+ * The graph as test and flow generation should see it: app-shell fields
+ * (a global search present on every page) moved off the pages into
+ * `shellFields`. Exploration must keep using `loadGraph`, so the stored graph
+ * stays complete.
+ */
+export async function loadGraphForGeneration(): Promise<InteractionGraph | undefined> {
+  return separateAppShell(await loadGraph());
+}
+
 export function serializeGraphForAI(graph: InteractionGraph): string {
   const { nodeIndex } = getIndices(graph);
   const lines: string[] = ['## Page Interaction Graph\n'];
@@ -230,6 +242,7 @@ export function serializeGraphForAI(graph: InteractionGraph): string {
         });
       }
 
+      lines.push(...describePageObservations(node));
       if (node.apiEndpoints && node.apiEndpoints.length > 0) {
         lines.push(`  API endpoints (${node.apiEndpoints.length}):`);
         node.apiEndpoints.forEach((api) => {
@@ -327,6 +340,7 @@ export function serializeGraphForAI(graph: InteractionGraph): string {
     });
   }
 
+  lines.push(...describeShellFields(graph));
   return lines.join('\n');
 }
 
@@ -341,6 +355,8 @@ export function serializeGraphForFlowLearning(graph: InteractionGraph): string {
 
   const isActionable = (n: PageNode) =>
     (n.formFields && n.formFields.length > 0) ||
+    (n.writeControls && n.writeControls.length > 0) ||
+    (n.searchProbes && n.searchProbes.length > 0) ||
     (n.modals && n.modals.length > 0) ||
     // A login page whose only form is behind a button is the most testable page
     // in the app; without this it was filed under "navigation only".
@@ -390,6 +406,7 @@ export function serializeGraphForFlowLearning(graph: InteractionGraph): string {
         }
       }
 
+      lines.push(...describePageObservations(node));
       if (node.apiEndpoints && node.apiEndpoints.length > 0) {
         lines.push(`  API endpoints (${node.apiEndpoints.length}):`);
         for (const api of node.apiEndpoints) {
@@ -503,6 +520,7 @@ export function serializeGraphForFlowLearning(graph: InteractionGraph): string {
     }
   }
 
+  lines.push(...describeShellFields(graph));
   return lines.join('\n');
 }
 
@@ -709,6 +727,14 @@ export function extractFormFieldsStructured(graph: InteractionGraph): string {
     pages.push(page);
   }
 
+  if (graph.shellFields?.length) {
+    pages.push({
+      page: 'Global (app shell) — present on most pages, not part of any one page',
+      url: '*',
+      fields: graph.shellFields.map(buildFieldSchema),
+    });
+  }
+
   if (pages.length === 0) return 'No form fields captured.';
 
   return '```json\n' + JSON.stringify(pages, null, 2) + '\n```';
@@ -805,6 +831,7 @@ export function extractAllFormFields(graph: InteractionGraph): string {
       });
     }
   });
+  lines.push(...describeShellFields(graph));
   return lines.length > 0 ? lines.join('\n') : 'No form fields captured.';
 }
 
