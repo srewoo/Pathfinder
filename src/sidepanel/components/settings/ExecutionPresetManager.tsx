@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ShieldCheck, UserRound, Trash2, Pencil, Sparkles, Cookie } from 'lucide-react';
+import { ShieldCheck, UserRound, Trash2, Pencil, Cookie, Save } from 'lucide-react';
 import { useSettingsStore } from '../../stores/settings-store';
 import { Button } from '../shared/Button';
 import { Badge } from '../shared/Badge';
@@ -91,9 +91,7 @@ export function ExecutionPresetManager() {
     <div className="space-y-3 rounded-lg border border-border bg-surface-2 p-3">
       <div>
         <div className="flex items-center gap-2">
-          <Badge variant="primary" dot>
-            Execution Presets
-          </Badge>
+          <h3 className="text-xs font-medium text-text-primary">Execution presets</h3>
           <Badge variant="neutral">{sortedPresets.length} saved</Badge>
         </div>
         <p className="mt-2 text-2xs text-text-muted">
@@ -156,7 +154,7 @@ export function ExecutionPresetManager() {
               requiresAuthenticatedSession: e.target.checked,
             }))
           }
-          className="mt-0.5 h-3.5 w-3.5 rounded border-border bg-surface-1 text-primary focus:ring-primary/50"
+          className="mt-0.5 h-3.5 w-3.5 rounded border-border bg-surface-1 text-primary-text focus:ring-primary/50"
         />
         <div>
           <p className="text-xs font-medium text-text-primary">Requires authenticated session</p>
@@ -229,7 +227,7 @@ export function ExecutionPresetManager() {
         <Button
           variant="primary"
           size="xs"
-          icon={<Sparkles size={11} />}
+          icon={<Save size={14} />}
           onClick={handleSave}
           disabled={!form.name.trim()}
         >
@@ -251,7 +249,7 @@ export function ExecutionPresetManager() {
                     {preset.personaLabel && (
                       <Badge variant="info">
                         <span className="inline-flex items-center gap-1">
-                          <UserRound size={10} />
+                          <UserRound size={14} />
                           {preset.personaLabel}
                         </span>
                       </Badge>
@@ -259,7 +257,7 @@ export function ExecutionPresetManager() {
                     {preset.requiresAuthenticatedSession && (
                       <Badge variant="success">
                         <span className="inline-flex items-center gap-1">
-                          <ShieldCheck size={10} />
+                          <ShieldCheck size={14} />
                           Auth
                         </span>
                       </Badge>
@@ -267,7 +265,7 @@ export function ExecutionPresetManager() {
                     {preset.authCookies && preset.authCookies.length > 0 && (
                       <Badge variant="neutral">
                         <span className="inline-flex items-center gap-1">
-                          <Cookie size={10} />
+                          <Cookie size={14} />
                           {preset.authCookies.length}
                         </span>
                       </Badge>
@@ -282,7 +280,7 @@ export function ExecutionPresetManager() {
                     <Button
                       variant="ghost"
                       size="xs"
-                      icon={<Cookie size={10} />}
+                      icon={<Cookie size={14} />}
                       onClick={async () => {
                         try {
                           const resp = await sendToBackground<{ success: boolean; count?: number }>({
@@ -300,14 +298,14 @@ export function ExecutionPresetManager() {
                   <Button
                     variant="ghost"
                     size="xs"
-                    icon={<Pencil size={10} />}
+                    icon={<Pencil size={14} />}
                     onClick={() => handleEdit(preset.id)}
                     title="Edit preset"
                   />
                   <Button
                     variant="ghost"
                     size="xs"
-                    icon={<Trash2 size={10} />}
+                    icon={<Trash2 size={14} />}
                     onClick={() => store.deleteExecutionPreset(preset.id)}
                     title="Delete preset"
                   />

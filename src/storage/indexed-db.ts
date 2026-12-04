@@ -195,6 +195,50 @@ async function getPage<T>(storeName: string, offset: number, limit: number): Pro
 }
 
 /**
+ * Walk a store with a cursor and keep only a projection of each record.
+ *
+ * For questions about every record whose full values are too large to hold at
+ * once — e.g. sizing the media attached to every test result. Only one record
+ * is materialised at a time; the caller keeps what `project` returns.
+ */
+async function projectStore<T, R>(storeName: string, project: (value: T) => R): Promise<R[]> {
+  const db = await openDB();
+  try {
+    return await new Promise<R[]>((resolve, reject) => {
+      let tx: IDBTransaction;
+      let req: IDBRequest<IDBCursorWithValue | null>;
+      try {
+        tx = db.transaction(storeName, 'readonly');
+        req = tx.objectStore(storeName).openCursor();
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error(String(err)));
+        return;
+      }
+      const out: R[] = [];
+      let failure: Error | undefined;
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return;
+        out.push(project(cursor.value as T));
+        cursor.continue();
+      };
+      req.onerror = () => {
+        failure ??= new Error(`projectStore failed: ${req.error?.message}`);
+      };
+      tx.onabort = () => {
+        reject(failure ?? new Error(`projectStore aborted: ${tx.error?.message ?? 'unknown reason'}`));
+      };
+      tx.oncomplete = () => {
+        if (failure) reject(failure);
+        else resolve(out);
+      };
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/**
  * Wire a batch transaction's terminal handlers.
  *
  * Every batch site already resolved on `oncomplete`, which is right, but closed
@@ -439,6 +483,15 @@ export const testResultDB = {
   /** Get results by test case ID using the 'testCaseId' index. */
   async getByTestCaseId(testCaseId: string): Promise<TestResult[]> {
     return queryByIndex<TestResult>(STORES.testResults, 'testCaseId', testCaseId);
+  },
+
+  async get(id: string): Promise<TestResult | undefined> {
+    return getFromStore<TestResult>(STORES.testResults, id);
+  },
+
+  /** Map every result through `project` without loading them all at once. */
+  async project<R>(project: (result: TestResult) => R): Promise<R[]> {
+    return projectStore<TestResult, R>(STORES.testResults, project);
   },
 
   async clear(): Promise<void> {

@@ -64,7 +64,7 @@ export function FailureDetail({ result }: FailureDetailProps) {
           <Button
             variant="secondary"
             size="xs"
-            icon={<SkipForward size={10} />}
+            icon={<SkipForward size={14} />}
             disabled={isRunning}
             onClick={() => resumeTest(result.testCaseId, resumeAt)}
           >
@@ -75,15 +75,15 @@ export function FailureDetail({ result }: FailureDetailProps) {
 
       {result.errorMessage && (
         <div className="flex items-start gap-2 p-2.5 bg-error/10 border border-error/20 rounded-lg">
-          <AlertTriangle size={12} className="text-error-text flex-shrink-0 mt-0.5" />
+          <AlertTriangle size={14} className="text-error-text flex-shrink-0 mt-0.5" />
           <p className="text-xs text-error-text font-mono leading-relaxed">{result.errorMessage}</p>
         </div>
       )}
 
       {failedSteps.length > 0 && (
         <div>
-          <p className="text-2xs font-medium text-text-muted uppercase tracking-wide mb-1.5">
-            Failed Steps
+          <p className="text-2xs font-medium text-text-muted mb-1.5">
+            Failed steps
           </p>
           <div className="space-y-1">
             {failedSteps.map((step, i) => (
@@ -92,7 +92,7 @@ export function FailureDetail({ result }: FailureDetailProps) {
                 className="p-2 bg-surface-3 border border-border rounded-lg text-xs"
               >
                 <div className="flex items-center gap-2">
-                  <StatusIndicator status={step.status} size={12} />
+                  <StatusIndicator status={step.status} size={14} />
                   <span className="font-mono text-text-secondary">{step.step.action}</span>
                   <span className="text-text-primary">{step.step.description}</span>
                 </div>
@@ -106,7 +106,7 @@ export function FailureDetail({ result }: FailureDetailProps) {
                 )}
                 {step.healingAttempt && (
                   <div className="mt-1 pl-5 flex items-center gap-1 text-2xs text-warning-text">
-                    <Wrench size={10} />
+                    <Wrench size={14} />
                     <span>
                       Healing via {step.healingAttempt.method}:{' '}
                       {step.healingAttempt.success ? 'success' : 'failed'}
@@ -125,8 +125,8 @@ export function FailureDetail({ result }: FailureDetailProps) {
             onClick={() => setShowScreenshot(!showScreenshot)}
             className="flex items-center gap-1.5 text-2xs font-medium text-text-secondary hover:text-text-primary transition-colors"
           >
-            {showScreenshot ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-            <Camera size={11} />
+            {showScreenshot ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            <Camera size={14} />
             Screenshot at failure
           </button>
           {showScreenshot && (
@@ -137,15 +137,22 @@ export function FailureDetail({ result }: FailureDetailProps) {
         </div>
       )}
 
+      {!result.screenshot && result.mediaPrunedAt && (
+        <p className="flex items-center gap-1.5 text-2xs text-text-muted">
+          <Camera size={14} />
+          Screenshot removed by the storage cap on {new Date(result.mediaPrunedAt).toLocaleDateString()} (set in Settings, under Privacy &amp; Data).
+        </p>
+      )}
+
       {result.domSnapshot && (
         <div>
           <button
             onClick={() => setShowDOM(!showDOM)}
             className="flex items-center gap-1.5 text-2xs font-medium text-text-secondary hover:text-text-primary transition-colors"
           >
-            {showDOM ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-            <Code2 size={11} />
-            DOM Snapshot
+            {showDOM ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            <Code2 size={14} />
+            DOM snapshot
           </button>
           {showDOM && (
             <pre className="mt-2 p-2.5 bg-surface-3 border border-border rounded-lg text-2xs text-text-secondary font-mono overflow-x-auto max-h-48 overflow-y-auto">

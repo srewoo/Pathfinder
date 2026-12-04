@@ -358,7 +358,7 @@
       <div class="callout-icon">💡</div>
       <div>
         <strong>Pipeline thinking</strong>
-        Knowledge crawl + app exploration → flow extraction → test generation → execution → results &amp; analysis. Each tab is one stage. Most stages can be exported and re-imported, so you can crawl in one environment and run tests in another.
+        Knowledge crawl + app exploration → flow extraction → test generation → execution → results. Each tab is one stage. Most stages can be exported and re-imported, so you can crawl in one environment and run tests in another.
       </div>
     </div>
 
@@ -372,8 +372,6 @@
       </div>
       <div class="connect-v-arrow" style="align-self:flex-end;margin-right:60px"></div>
       <div class="connect-row" style="justify-content:flex-end;padding-right:60px">
-        <div class="connect-box" style="border-color:#06b6d4;color:#67e8f9">🛡 Analysis</div>
-        <div class="connect-h-arrow" style="transform:rotate(180deg)"></div>
         <div class="connect-box" style="border-color:#10b981;color:#34d399">✅ Results</div>
         <div class="connect-h-arrow" style="transform:rotate(180deg)"></div>
         <div class="connect-box" style="border-color:#ec4899;color:#f472b6">🧪 Tests</div>
@@ -437,7 +435,7 @@
           <li>Test personalities — 6 presets plus your own custom prompt</li>
           <li>Self-healing selectors with retry &amp; replan</li>
           <li>One-line tests — paste &amp; expand manual checks</li>
-          <li>CSV bulk import / export, and TestRail run import</li>
+          <li>CSV bulk import / export</li>
           <li><strong>Attach a data set</strong> — run one test once per CSV row</li>
           <li><strong>Stability check</strong> — run N times to catch flaky tests</li>
         </ul>
@@ -451,20 +449,8 @@
           <li>Step-by-step trace with timing</li>
           <li>Screenshots on failure, plus screen recordings</li>
           <li>Export JSON, HTML, JUnit XML, or <strong>Playwright <code>.spec.ts</code></strong></li>
-          <li>Push results to <strong>TestRail</strong></li>
           <li><strong>Resume from any step</strong> instead of replaying the whole test</li>
           <li>Slack / Linear / Jira webhook integrations</li>
-        </ul>
-      </div>
-
-      <div class="step-card">
-        <div class="tab-badge c-cyan">🛡 Analysis</div>
-        <h3>Coverage, accessibility, contracts</h3>
-        <p>Three on-demand analyses on top of your captured data:</p>
-        <ul>
-          <li><strong>API Coverage</strong> — which endpoints are tested vs untested (uses HAR from CDP)</li>
-          <li><strong>Accessibility</strong> — WCAG audit of the active tab via the CDP a11y tree</li>
-          <li><strong>API Contracts</strong> — validate captured responses against an OpenAPI spec</li>
         </ul>
       </div>
 
@@ -472,13 +458,13 @@
         <div class="tab-badge c-purple">⚙ Settings</div>
         <h3>Provider, models, behavior</h3>
         <ul>
-          <li><strong>AI Provider</strong> — OpenAI, Anthropic, or Google AI</li>
+          <li><strong>AI Provider</strong> — OpenAI, Anthropic, Google AI, or <strong>Chrome built-in</strong> (Gemini Nano on your device: free and offline, no key; needs desktop Chrome 138+, 22 GB free disk and a capable GPU or 16 GB RAM; smaller model, so review generated tests more closely)</li>
           <li><strong>Test key &amp; load models</strong> — verifies the key and lists the models it can call</li>
           <li><strong>Model / Embedding Model</strong> — picked from that verified list</li>
           <li><strong>Agent mode</strong> — AI-ranked clicks during explore</li>
           <li><strong>Planning mode</strong> — auto / single-shot / interactive</li>
           <li><strong>Test concurrency</strong>, <strong>Explore depth</strong>, <strong>Max crawl pages</strong></li>
-          <li><strong>Webhook</strong> and <strong>TestRail</strong> integrations</li>
+          <li><strong>Webhook</strong> integration</li>
         </ul>
         <p style="margin-top:8px;font-size:12px;color:var(--muted)">Every field is documented in the <a href="#settings" style="color:var(--primary-light)">settings reference</a> below.</p>
       </div>
@@ -574,7 +560,6 @@ bad@acme.com,wrong,error</code></pre>
         <tr><td>JUnit XML</td><td>Standard CI test-report format</td><td>Jenkins, GitLab CI, GitHub Actions test summaries</td></tr>
         <tr><td>Playwright</td><td>A real <code>.spec.ts</code> file</td><td>Checking tests into your repo and running them in CI</td></tr>
         <tr><td>Screen recording</td><td>Video of the run</td><td>Bug reports, reproducing a race</td></tr>
-        <tr><td>TestRail</td><td>Status, duration, error and failure screenshot on each case</td><td>Teams whose source of truth is TestRail</td></tr>
       </tbody>
     </table>
     </div>
@@ -592,14 +577,6 @@ bad@acme.com,wrong,error</code></pre>
       <div>
         <strong>Dropped items are shown, never hidden</strong>
         A few things have no Playwright equivalent — API-called / API-status assertions, for example. Rather than silently omitting them, the export lists exactly what was dropped in a banner above the results, so you know what the generated spec does <em>not</em> check.
-      </div>
-    </div>
-
-    <div class="callout info">
-      <div class="callout-icon">🧾</div>
-      <div>
-        <strong>TestRail — how to use it</strong>
-        Add your host, email and API key under <em>Settings → TestRail</em>, then <strong>Test connection</strong>. Import a run's cases from <em>Tests → Import → TestRail run id</em>; re-importing the same run updates rather than duplicates. After a run, click <strong>TestRail</strong> on the Results toolbar to push status, elapsed time, the error message and the failure screenshot back to each case. If some cases fail to push, the rest still land and you are told exactly which ones did not.
       </div>
     </div>
 
@@ -672,7 +649,6 @@ bad@acme.com,wrong,error</code></pre>
       <thead><tr><th>Setting</th><th>What it does</th><th>Default</th></tr></thead>
       <tbody>
         <tr><td>Webhook URL / Trigger</td><td>POST run summaries to Slack, Linear or Jira. Trigger on every run, on failures only, or never.</td><td class="num">Off</td></tr>
-        <tr><td>TestRail</td><td>Host, email, API key and a default run id. <strong>Test connection</strong> verifies them before you rely on them.</td><td class="num">—</td></tr>
         <tr><td>Retain API response bodies</td><td>Debug aid for contract findings: keeps <em>redacted</em> response bodies for 24 hours so you can see why a check fired. Off by default because retention is a decision, not a convenience — switching it off deletes what was already stored.</td><td class="num">Off</td></tr>
         <tr><td>Theme</td><td>Dark or light. Toggle with the sun/moon icon in the header.</td><td class="num">Light</td></tr>
         <tr><td>Clear all data</td><td>Wipes crawled pages, flows and results from this browser. Irreversible, and it does not touch your API key.</td><td class="num">—</td></tr>
@@ -692,7 +668,7 @@ bad@acme.com,wrong,error</code></pre>
       <div class="callout-icon">🔓</div>
       <div>
         <strong>Host permissions are asked for, not assumed</strong>
-        The extension ships with no site access. It asks for a specific origin the first time it needs one — the app you are crawling, your TestRail host, your AI provider when you test a key. You can review and revoke these any time in <code>chrome://extensions</code>.
+        The extension ships with no site access. It asks for a specific origin the first time it needs one — the app you are crawling, your AI provider when you test a key. You can review and revoke these any time in <code>chrome://extensions</code>.
       </div>
     </div>
   </div>

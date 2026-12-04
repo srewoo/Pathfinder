@@ -9,17 +9,17 @@ type TestType = 'positive' | 'negative' | 'edge';
 const TYPE_CONFIG: Record<TestType, { label: string; color: string; hint: string }> = {
   positive: {
     label: 'Positive',
-    color: 'bg-success text-white',
-    hint: 'Happy path — valid inputs, expected success',
+    color: 'bg-success-dim text-success-text border border-border-light',
+    hint: 'Happy path: valid inputs, expected success',
   },
   negative: {
     label: 'Negative',
-    color: 'bg-error text-white',
+    color: 'bg-error-dim text-error-text border border-border-light',
     hint: 'Invalid inputs, missing data, expected errors',
   },
   edge: {
     label: 'Edge',
-    color: 'bg-warning text-white',
+    color: 'bg-warning-dim text-warning-text border border-border-light',
     hint: 'Boundary values, special characters, limits',
   },
 };
@@ -84,8 +84,8 @@ export function TestCaseInput() {
         onClick={() => setExpanded(true)}
         className="w-full flex items-center gap-2 p-2.5 bg-surface-2 border border-dashed border-border hover:border-primary/50 rounded-lg text-xs text-text-muted hover:text-text-secondary transition-colors"
       >
-        <Plus size={12} />
-        Build detailed manual test...
+        <Plus size={14} />
+        Build detailed manual test…
       </button>
     );
   }
@@ -93,7 +93,7 @@ export function TestCaseInput() {
   return (
     <div className="p-3 bg-surface-2 border border-border rounded-lg space-y-3" onKeyDown={handleKeyDown}>
       <div>
-        <h3 className="text-xs font-medium text-text-primary">Detailed Test Builder</h3>
+        <h3 className="text-xs font-medium text-text-primary">Detailed test builder</h3>
         <p className="text-2xs text-text-muted mt-0.5">
           Use this when you want to specify exact steps instead of starting from a one-line QA check.
         </p>
@@ -114,7 +114,7 @@ export function TestCaseInput() {
 
       {/* Test Type */}
       <div className="space-y-1">
-        <label className="block text-2xs font-medium text-text-secondary">Test Type</label>
+        <label className="block text-2xs font-medium text-text-secondary">Test type</label>
         <div className="flex gap-1.5">
           {(Object.keys(TYPE_CONFIG) as TestType[]).map((t) => (
             <button
@@ -162,11 +162,11 @@ export function TestCaseInput() {
       {/* Steps */}
       <div className="space-y-1">
         <div className="flex items-center gap-1">
-          <label className="block text-2xs font-medium text-text-secondary">Test Steps</label>
+          <label className="block text-2xs font-medium text-text-secondary">Test steps</label>
           <div className="group relative">
-            <Info size={10} className="text-text-muted cursor-help" />
-            <div className="absolute left-0 bottom-5 z-10 w-56 p-2 bg-surface-3 border border-border rounded-lg text-2xs text-text-secondary opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-lg">
-              Write each step on its own line. You can use numbered steps (1. Click...) or plain sentences. Be specific — include exact values to type, button names, and what to verify.
+            <Info size={14} className="text-text-muted cursor-help" />
+            <div className="absolute left-0 bottom-5 z-10 w-56 p-2 bg-surface-3 border border-border rounded-lg text-2xs text-text-secondary opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+              Write each step on its own line. You can use numbered steps (1. Click…) or plain sentences. Be specific: include exact values to type, button names, and what to verify.
             </div>
           </div>
         </div>
@@ -184,7 +184,7 @@ export function TestCaseInput() {
         onClick={() => setShowAdvanced((v) => !v)}
         className="flex items-center gap-1 text-2xs text-text-muted hover:text-text-secondary transition-colors"
       >
-        {showAdvanced ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
+        {showAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         Advanced options
       </button>
 
@@ -193,7 +193,7 @@ export function TestCaseInput() {
           <div className="space-y-1">
             <label className="block text-2xs font-medium text-text-secondary">
               Starting URL
-              <span className="ml-1 text-text-muted font-normal">(optional — navigate here before running)</span>
+              <span className="ml-1 text-text-muted font-normal">(optional; navigate here before running)</span>
             </label>
             <input
               type="url"
@@ -206,7 +206,7 @@ export function TestCaseInput() {
           <div className="space-y-1">
             <label className="block text-2xs font-medium text-text-secondary">
               Additional context
-              <span className="ml-1 text-text-muted font-normal">(optional — anything the AI should know)</span>
+              <span className="ml-1 text-text-muted font-normal">(optional; anything the AI should know)</span>
             </label>
             <textarea
               value={description}
@@ -221,7 +221,7 @@ export function TestCaseInput() {
 
       <div className="flex items-center gap-2">
         <Button variant="primary" size="xs" onClick={handleAdd} disabled={!title.trim() || isExpanding}>
-          {isExpanding ? 'Expanding…' : 'Save Detailed Test'}
+          {isExpanding ? 'Expanding…' : 'Save detailed test'}
         </Button>
         <Button variant="ghost" size="xs" onClick={reset} disabled={isExpanding}>
           Cancel

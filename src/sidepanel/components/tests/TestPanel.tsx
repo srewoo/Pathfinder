@@ -19,7 +19,7 @@ export function TestPanel() {
   return (
     <div className="flex flex-col gap-3 p-3">
       <div>
-        <h2 className="text-xs font-semibold text-text-primary">Test Cases</h2>
+        <h2 className="text-sm font-medium text-text-primary">Test cases</h2>
         <p className="text-2xs text-text-muted mt-0.5">One-line QA checks, imported suites, and detailed manual tests</p>
       </div>
 

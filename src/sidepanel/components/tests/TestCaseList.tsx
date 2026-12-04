@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Play, Trash2, ChevronDown, ChevronRight, RefreshCw, Repeat, Table2 } from 'lucide-react';
+import { Play, Trash2, ChevronDown, ChevronRight, Repeat, Table2, MoreHorizontal, Wand2 } from 'lucide-react';
+import { MenuButton } from '../shared/MenuButton';
 import type { TestCase } from '../../../storage/schemas';
 import { Badge } from '../shared/Badge';
 import { StatusIndicator } from '../shared/StatusIndicator';
@@ -65,12 +66,15 @@ export function TestCaseList({
     <div className="space-y-3">
       {testCases.length > 0 && (
         <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-2xs font-medium text-text-muted uppercase tracking-wide">
-              Test Cases ({testCases.length})
-            </p>
-            <div className="flex items-center gap-1">
-              <Badge variant="neutral">{selectedTestIds.length} selected</Badge>
+          {/* The list's name and selection state on one line, its selection
+              actions on the next: grouped, and never clipped in a narrow panel. */}
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-xs font-medium text-text-primary">
+              Test cases <span className="font-mono text-text-muted">{testCases.length}</span>
+            </h3>
+            <span className="text-2xs text-text-muted"><span className="font-mono">{selectedTestIds.length}</span> selected</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 pb-1">
               <Button variant="ghost" size="xs" onClick={onSelectAll}>
                 Select all
               </Button>
@@ -91,7 +95,7 @@ export function TestCaseList({
                     variant="ghost"
                     size="xs"
                     className="text-error-text hover:text-error-text"
-                    icon={<Trash2 size={10} />}
+                    icon={<Trash2 size={14} />}
                     onClick={() => { onDeleteSelected(); setConfirmingBulkDelete(false); }}
                   >
                     Confirm delete {selectedTestIds.length}
@@ -105,15 +109,15 @@ export function TestCaseList({
                   variant="ghost"
                   size="xs"
                   className="text-error-text hover:text-error-text"
-                  icon={<Trash2 size={10} />}
+                  icon={<Trash2 size={14} />}
                   onClick={() => setConfirmingBulkDelete(true)}
                   disabled={selectedTestIds.length === 0}
                 >
                   Delete
                 </Button>
               )}
-            </div>
           </div>
+          <div className="rounded-lg border border-border divide-y divide-border overflow-hidden">
           {testCases.map((tc) => {
             const isExpanded = expanded.has(tc.id);
             const isRunning = runningTestIds.includes(tc.id);
@@ -123,23 +127,34 @@ export function TestCaseList({
             return (
               <div
                 key={tc.id}
-                className="bg-surface-2 border border-border rounded-lg overflow-hidden"
+                className="bg-surface-2"
               >
-                <div className="flex items-center gap-2 p-2">
+                <div className="flex items-start gap-2 px-2.5 py-2">
                   <input
                     type="checkbox"
                     checked={isSelected}
                     onChange={() => onToggleSelection(tc.id)}
                     disabled={isRunning}
                     aria-label={`Select test ${tc.title}`}
-                    className="h-3.5 w-3.5 rounded border-border bg-surface-1 text-primary focus:ring-primary/50"
+                    className="h-3.5 w-3.5 mt-1 rounded border-border bg-surface-1 text-primary-text focus:ring-primary/50"
                   />
-                  <StatusIndicator status={isRunning ? 'running' : tc.status} />
+                  <span className="mt-0.5"><StatusIndicator status={isRunning ? 'running' : tc.status} /></span>
+                  {/* Title on its own line; the chips that describe it sit under it. */}
                   <button
-                    className="flex-1 flex items-center gap-1 min-w-0 text-left"
+                    type="button"
+                    aria-expanded={isExpanded}
+                    className="flex-1 min-w-0 text-left"
                     onClick={() => toggle(tc.id)}
                   >
-                    <span className="text-xs text-text-primary truncate">{tc.title}</span>
+                    <span className="flex items-start gap-1">
+                      <span className="text-xs text-text-primary line-clamp-2">{tc.title}</span>
+                      {isExpanded ? (
+                        <ChevronDown size={14} className="text-text-muted flex-shrink-0 mt-0.5" />
+                      ) : (
+                        <ChevronRight size={14} className="text-text-muted flex-shrink-0 mt-0.5" />
+                      )}
+                    </span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1">
                     <Badge variant={tc.type} className="flex-shrink-0">
                       {tc.type}
                     </Badge>
@@ -161,44 +176,52 @@ export function TestCaseList({
                         Quarantined
                       </Badge>
                     )}
-                    {isExpanded ? (
-                      <ChevronDown size={10} className="text-text-muted flex-shrink-0" />
-                    ) : (
-                      <ChevronRight size={10} className="text-text-muted flex-shrink-0" />
-                    )}
+                    </span>
                   </button>
                   <div className="flex items-center gap-1 flex-shrink-0">
+                    {/* One labelled action on the row; the rest are named in a menu. */}
                     <Button
                       variant="ghost"
                       size="xs"
-                      icon={<Play size={10} />}
+                      icon={<Play size={14} />}
                       onClick={() => onRun(tc.id)}
                       disabled={runningTestIds.length > 0}
                       title="Run this test"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      icon={<Repeat size={10} />}
-                      onClick={() => checkStability(tc.id)}
-                      disabled={runningTestIds.length > 0}
-                      title="Run 3× and quarantine it if the outcome changes between runs"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      icon={<RefreshCw size={10} />}
-                      onClick={() => setRegenerateTarget({ id: tc.id, name: tc.title })}
-                      disabled={isRunning}
-                      title="Regenerate Steps"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      icon={<Trash2 size={10} />}
-                      onClick={() => onDelete(tc.id)}
-                      disabled={isRunning}
-                      title="Delete"
+                    >
+                      Run
+                    </Button>
+                    <MenuButton
+                      label={`More actions for ${tc.title}`}
+                      icon={MoreHorizontal}
+                      iconOnly
+                      items={[
+                        {
+                          id: 'stability',
+                          label: 'Check stability',
+                          description: 'Run 3× and quarantine it if the outcome changes',
+                          icon: Repeat,
+                          onSelect: () => checkStability(tc.id),
+                          disabled: runningTestIds.length > 0,
+                        },
+                        {
+                          id: 'regenerate',
+                          label: 'Regenerate steps',
+                          description: 'Rewrite the steps with extra context',
+                          icon: Wand2,
+                          onSelect: () => setRegenerateTarget({ id: tc.id, name: tc.title }),
+                          disabled: isRunning,
+                        },
+                        {
+                          id: 'delete',
+                          label: 'Delete test',
+                          icon: Trash2,
+                          tone: 'danger',
+                          onSelect: () => {
+                            if (confirm(`Delete "${tc.title}"?`)) onDelete(tc.id);
+                          },
+                          disabled: isRunning,
+                        },
+                      ]}
                     />
                   </div>
                 </div>
@@ -225,7 +248,7 @@ export function TestCaseList({
                     {tc.quarantined && (
                       <div className="mt-2 flex items-start justify-between gap-2 rounded-lg border border-warning/30 bg-warning/10 p-2.5">
                         <p className="text-2xs text-warning-text">
-                          Excluded from suite runs — this test produced different outcomes across
+                          Excluded from suite runs: this test produced different outcomes across
                           identical runs. Running it directly still works.
                         </p>
                         <button
@@ -246,7 +269,7 @@ export function TestCaseList({
                         <ol className="mt-1 space-y-0.5">
                           {tc.setupSteps.map((step, index) => (
                             <li key={`${tc.id}-setup-${index}`} className="text-2xs text-text-secondary flex gap-1.5">
-                              <span className="font-mono text-info">{index + 1}.</span>
+                              <span className="font-mono text-info-text">{index + 1}.</span>
                               <span>{step}</span>
                             </li>
                           ))}
@@ -258,12 +281,12 @@ export function TestCaseList({
                       <div className="mt-2 rounded-lg border border-primary/20 bg-primary/5 p-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-2xs font-medium text-text-primary">Live execution</p>
-                          <Badge variant="primary">{liveSteps.length} steps</Badge>
+                          <Badge variant="neutral">{liveSteps.length} steps</Badge>
                         </div>
                         <div className="mt-2 space-y-1">
                           {liveSteps.map((step) => (
                             <div key={`${tc.id}-${step.stepOrder}`} className="flex items-start gap-2 text-2xs">
-                              <StatusIndicator status={step.status} size={11} />
+                              <StatusIndicator status={step.status} size={14} />
                               <span className="font-mono text-text-secondary">{step.action}</span>
                               <span className="text-text-primary flex-1">{step.description}</span>
                             </div>
@@ -285,7 +308,7 @@ export function TestCaseList({
                               return grounding.allInferred ? (
                                 <p className="text-2xs text-warning-text">
                                   No step targets an element exploration recorded. If this fails,
-                                  it is likely the test, not the app — explore this page and
+                                  it is likely the test, not the app. Explore this page and
                                   regenerate.
                                 </p>
                               ) : (
@@ -296,7 +319,7 @@ export function TestCaseList({
                                       asserting an outcome nobody documented. */}
                                   {grounding.noDocumentationSupport && (
                                     <p className="text-2xs text-text-muted">
-                                      No documentation backs this test's expectations — they were
+                                      No documentation backs this test’s expectations: they were
                                       inferred from what the app did, not from what it should do.
                                     </p>
                                   )}
@@ -325,6 +348,7 @@ export function TestCaseList({
               </div>
             );
           })}
+          </div>
         </div>
       )}
 
@@ -369,9 +393,9 @@ function DataSetEditor({ testCase }: { testCase: TestCase }) {
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-1 text-2xs text-text-muted hover:text-text-primary"
       >
-        <Table2 size={10} />
+        <Table2 size={14} />
         Test data (CSV)
-        {testCase.dataSet ? ` — ${testCase.dataSet.rows.length} rows` : ''}
+        {testCase.dataSet ? ` (${testCase.dataSet.rows.length} rows)` : ''}
       </button>
 
       {open && (

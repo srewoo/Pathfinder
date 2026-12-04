@@ -1,7 +1,8 @@
 import type { InferredSchema } from '../core/analysis/schema-infer';
 import type { DataSet } from '../core/test-gen/dataset';
 
-export type AIProvider = 'openai' | 'anthropic' | 'google';
+/** `chrome-builtin` is Gemini Nano running on-device via Chrome's Prompt API. */
+export type AIProvider = 'openai' | 'anthropic' | 'google' | 'chrome-builtin';
 export type Theme = 'dark' | 'light';
 
 export type PlanningMode = 'single-shot' | 'interactive' | 'auto';
@@ -60,19 +61,30 @@ export interface Settings {
    */
   retainResponseBodies?: boolean;
   /**
-   * TestRail credentials.
-   *
-   * Stored in chrome.storage.local like the AI key, and used only against the
-   * user's own TestRail host — ADR-002 holds, nothing is proxied.
+   * Where the AI key is kept.
+   * - 'persistent' (default): chrome.storage.local, survives restarts.
+   * - 'session': chrome.storage.session — memory only, cleared when the browser
+   *   closes, and unreadable from content scripts.
    */
-  testrail?: {
-    host: string;
-    email: string;
-    apiKey: string;
-    /** Remembered so pushing results does not re-ask for the run. */
-    lastRunId?: number;
-  };
+  apiKeyStorage?: ApiKeyStorage;
+  /**
+   * Organisation LLM gateway / proxy. Replaces the provider's public endpoint so
+   * the real key can live server-side; with it set, the key field may be empty.
+   */
+  apiBaseUrl?: string;
+  /**
+   * Redact emails, card numbers, phones, SSNs and tokens from text before it is
+   * sent to the LLM, restoring them in the reply. Default true.
+   */
+  redactPii?: boolean;
+  /**
+   * Retention cap for screenshots and screencast frames stored with results, in
+   * MB. Oldest results lose their media first; verdicts and steps are kept.
+   */
+  mediaRetentionMb?: number;
 }
+
+export type ApiKeyStorage = 'persistent' | 'session';
 
 export interface VectorRecord {
   id: string;
@@ -832,6 +844,11 @@ export interface TestResult {
   harEntries?: CapturedNetworkEntry[];
   /** Visual diff result when comparing against a baseline screenshot */
   visualDiff?: { diffPercent: number; matches: boolean; diffImage?: string };
+  /**
+   * When media retention removed this result's screenshots and recording.
+   * Present means "captured, then pruned" — not "never captured".
+   */
+  mediaPrunedAt?: string;
   /**
    * Every attempt, in order, when the test needed more than one.
    *

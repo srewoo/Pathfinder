@@ -1,17 +1,26 @@
 import type { AIClientInterface, Message, ChatOptions, MessageContent } from './ai-client';
 import { recordChatUsage } from './token-tracker';
 import { createLogger } from '../../utils/logger';
+import { resolveBaseUrl } from './base-url';
 
 const log = createLogger('google');
 
 export class GoogleProvider implements AIClientInterface {
-  private readonly baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
+  private readonly baseUrl: string;
 
   constructor(
     private readonly apiKey: string,
     private readonly model: string,
-    private readonly embeddingModel: string
-  ) {}
+    private readonly embeddingModel: string,
+    baseUrl?: string
+  ) {
+    this.baseUrl = resolveBaseUrl(baseUrl, 'https://generativelanguage.googleapis.com/v1beta');
+  }
+
+  /** A gateway may inject the key itself, so an empty key sends no header. */
+  private authHeaders(): Record<string, string> {
+    return this.apiKey ? { 'x-goog-api-key': this.apiKey } : {};
+  }
 
   async chat(messages: Message[], options: ChatOptions = {}): Promise<string> {
     const { temperature = 0.3, maxTokens = 4096, timeoutMs = 60_000 } = options;
@@ -50,7 +59,7 @@ export class GoogleProvider implements AIClientInterface {
         method: 'POST',
         // Send the key in a header, not the query string — a URL-embedded key
         // leaks into proxy logs, browser history, and referrer headers.
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
+        headers: { 'Content-Type': 'application/json', ...this.authHeaders() },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(timeoutMs),
       }
@@ -98,7 +107,7 @@ export class GoogleProvider implements AIClientInterface {
         `${this.baseUrl}/models/${this.embeddingModel}:batchEmbedContents`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
+          headers: { 'Content-Type': 'application/json', ...this.authHeaders() },
           body: JSON.stringify({ requests }),
           signal: AbortSignal.timeout(30000),
         }

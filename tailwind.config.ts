@@ -30,6 +30,8 @@ const config: Config = {
           deep: 'var(--primary-deep)',
           dim: 'var(--primary-dim)',
           text: 'var(--primary-text)',
+          // Text on the amber fill: amber carries dark ink in both modes.
+          ink: 'var(--primary-ink)',
         },
         success: {
           DEFAULT: 'var(--success)',
@@ -60,8 +62,10 @@ const config: Config = {
         },
       },
       fontFamily: {
-        mono: ['JetBrains Mono', 'Fira Code', 'Cascadia Code', 'monospace'],
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        // Console: Host Grotesk for what a person reads, Atkinson Hyperlegible
+        // Mono for what an instrument measured (durations, selectors, URLs, ids).
+        mono: ['var(--font-outlier)'],
+        sans: ['var(--font-body)'],
       },
       // A real scale at a ~1.18 ratio, with line heights.
       //
@@ -73,17 +77,20 @@ const config: Config = {
       // The same class was ALSO defined in index.css's utilities layer, so which
       // definition won depended on emission order. This is now the only source.
       fontSize: {
-        '2xs': ['0.6875rem', { lineHeight: '1rem' }],      // 11px
-        xs: ['0.8125rem', { lineHeight: '1.125rem' }],     // 13px
-        sm: ['0.9375rem', { lineHeight: '1.25rem' }],      // 15px
+        // Console app scale, ratio ~1.15: 12 / 14 / 16. Labels sit a step under
+        // the 14px reading size; nothing in the panel is set below 12px.
+        '2xs': ['0.75rem', { lineHeight: '1rem' }],        // 12px
+        xs: ['0.875rem', { lineHeight: '1.25rem' }],       // 14px
+        sm: ['1rem', { lineHeight: '1.4rem' }],            // 16px
       },
       // Radius follows element height, so an 18px pill and a 400px container stop
       // sharing a value.
       borderRadius: {
-        sm: '3px',
-        DEFAULT: '5px',
+        // Console: 4px chips, 6px controls, 10px panels.
+        sm: '4px',
+        DEFAULT: '6px',
         md: '6px',
-        lg: '8px',
+        lg: 'var(--radius-card)',
       },
       animation: {
         'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',

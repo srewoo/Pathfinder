@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Pathfinder - Automated UI Test Crawler",
-  "version": "1.6",
-  "description": "Autonomously explore your web app to map UI flows and test coverage. Find untested paths and broken links automatically.",
+  "name": "Pathfinder - AI E2E Test Author",
+  "version": "1.7",
+  "description": "AI test-authoring agent: explores your web app, learns user flows, generates and runs self-healing end-to-end tests, and exports them to Playwright.",
   "permissions": [
     "activeTab",
     "sidePanel",
@@ -20,17 +20,6 @@
     "service_worker": "src/background/service-worker.ts",
     "type": "module"
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "<all_urls>"
-      ],
-      "js": [
-        "src/content/content-script.ts"
-      ],
-      "run_at": "document_idle"
-    }
-  ],
   "side_panel": {
     "default_path": "src/sidepanel/index.html"
   },
@@ -49,16 +38,6 @@
       "128": "icons/icon128.png"
     }
   },
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "assets/*"
-      ],
-      "matches": [
-        "<all_urls>"
-      ]
-    }
-  ],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   }

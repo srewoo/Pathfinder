@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Tab } from '../components/layout/TabNav';
+import { isTabEnabled } from '../config/feature-flags';
 
 /**
  * Single source of truth for the active side-panel tab. Lives in a store (not
@@ -15,5 +16,9 @@ interface NavigationState {
 
 export const useNavigationStore = create<NavigationState>((set) => ({
   activeTab: 'knowledge',
-  setActiveTab: (activeTab) => set({ activeTab }),
+  // A hidden tab is never activated: a stale hand-off or tour step pointing at
+  // it would otherwise strand the user on a panel with no tab to leave from.
+  setActiveTab: (activeTab) => {
+    if (isTabEnabled(activeTab)) set({ activeTab });
+  },
 }));

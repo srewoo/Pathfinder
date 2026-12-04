@@ -4,6 +4,7 @@ import { documentDB, vectorDB } from '../../storage/indexed-db';
 import { sendToBackground } from '../../messaging/messenger';
 import { exportKnowledge, importKnowledge } from '../../storage/knowledge-export';
 import type { KnowledgeQueryResult } from '../../core/knowledge/knowledge-query';
+import { hasPermissionFor, requestPermissionFor } from '../../drivers/host-permissions';
 
 interface KnowledgeState {
   documents: CrawledDocument[];
@@ -76,8 +77,20 @@ export const useKnowledgeStore = create<KnowledgeState>((set, get) => ({
   setRenderJavaScript: (renderJavaScript) => set({ renderJavaScript }),
 
   startCrawl: async () => {
-    const { crawlUrl, renderJavaScript } = get();
-    if (!crawlUrl) return;
+    const { renderJavaScript } = get();
+    // The worker accepts only absolute http(s) URLs; "docs.example.com" typed
+    // without a scheme is the common case, so assume https rather than fail.
+    const typed = get().crawlUrl.trim();
+    if (!typed) return;
+    const crawlUrl = /^[a-z][a-z\d+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`;
+
+    // Access is granted per site, from this click (Chrome rejects permission
+    // requests outside a user gesture). Without it the crawler cannot fetch the
+    // docs and the content script cannot be injected to render them.
+    if (!(await hasPermissionFor([crawlUrl])) && !(await requestPermissionFor([crawlUrl]))) {
+      set({ error: `Pathfinder needs permission to access ${crawlUrl} before it can crawl it.` });
+      return;
+    }
     set({ isCrawling: true, error: null, progress: null, justCompleted: null });
     const resp = await sendToBackground<{ success: boolean; error?: string }>({
       type: 'START_CRAWL',

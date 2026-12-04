@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Pathfinder</title>
+  <!-- Small-size cut for 16 and 32 px: no edge rule (it blurs), heavier 40-unit route, larger node, mark fills more of the tile. -->
+  <rect width="256" height="256" rx="48" fill="#15191c"/>
+  <g transform="translate(128 128) scale(0.86) translate(-128 -136)">
+    <path fill="#eceff2" d="M68 28 H108 V206 H68 Z M108 28 H136 A66 66 0 0 1 136 160 H108 V120 H136 A26 26 0 0 0 136 68 H108 Z"/>
+    <circle cx="88" cy="210" r="34" fill="#f7b83d"/>
+  </g>
+</svg>

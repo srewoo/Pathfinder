@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Download, Upload, Trash2, CheckCircle, AlertCircle, Loader2, History, X } from 'lucide-react';
 import { useExplorerStore } from '../../stores/explorer-store';
+import { Disclosure } from '../shared/Disclosure';
 
 /** Snapshots listed before the list has to be expanded. */
 const SNAPSHOT_PREVIEW_COUNT = 5;
@@ -69,21 +70,21 @@ export function ExplorerDataControls() {
 
   return (
     <div className="space-y-2">
-      <p className="text-2xs font-medium text-text-muted uppercase tracking-wide">
-        Exploration Data
+      <p className="text-2xs font-medium text-text-muted">
+        Exploration data
       </p>
 
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-lg border border-border bg-surface-2 p-2 text-center">
-          <div className="text-sm font-semibold text-text-primary">{pageCount}</div>
+          <div className="text-sm font-medium text-text-primary">{pageCount}</div>
           <div className="text-2xs text-text-muted">Pages</div>
         </div>
         <div className="rounded-lg border border-border bg-surface-2 p-2 text-center">
-          <div className="text-sm font-semibold text-text-primary">{edgeCount}</div>
+          <div className="text-sm font-medium text-text-primary">{edgeCount}</div>
           <div className="text-2xs text-text-muted">Edges</div>
         </div>
         <div className="rounded-lg border border-border bg-surface-2 p-2 text-center">
-          <div className="text-sm font-semibold text-text-primary">{flowCount}</div>
+          <div className="text-sm font-medium text-text-primary">{flowCount}</div>
           <div className="text-2xs text-text-muted">Flows</div>
         </div>
       </div>
@@ -95,16 +96,16 @@ export function ExplorerDataControls() {
           className={[
             'flex-1 flex items-center justify-center gap-1.5 h-8 rounded-lg border text-xs font-medium transition-colors',
             hasData && !store.isExporting && !store.isImporting && !store.isDeleting && !store.isExploring
-              ? 'border-border bg-surface-3 text-text-secondary hover:border-primary hover:text-primary'
+              ? 'border-border bg-surface-3 text-text-secondary hover:border-primary hover:text-primary-text'
               : 'border-border bg-surface-2 text-text-muted opacity-50 cursor-not-allowed',
           ].join(' ')}
         >
           {store.isExporting ? (
-            <Loader2 size={11} className="animate-spin" />
+            <Loader2 size={14} className="animate-spin" />
           ) : exportSuccess ? (
-            <CheckCircle size={11} className="text-success-text" />
+            <CheckCircle size={14} className="text-success-text" />
           ) : (
-            <Download size={11} />
+            <Download size={14} />
           )}
           {store.isExporting ? 'Exporting…' : exportSuccess ? 'Downloaded!' : 'Export'}
         </button>
@@ -115,16 +116,16 @@ export function ExplorerDataControls() {
           className={[
             'flex-1 flex items-center justify-center gap-1.5 h-8 rounded-lg border text-xs font-medium transition-colors',
             !store.isImporting && !store.isExporting && !store.isDeleting && !store.isExploring
-              ? 'border-border bg-surface-3 text-text-secondary hover:border-info hover:text-info'
+              ? 'border-border bg-surface-3 text-text-secondary hover:border-info hover:text-info-text'
               : 'border-border bg-surface-2 text-text-muted opacity-50 cursor-not-allowed',
           ].join(' ')}
         >
           {store.isImporting ? (
-            <Loader2 size={11} className="animate-spin" />
+            <Loader2 size={14} className="animate-spin" />
           ) : importSuccess ? (
-            <CheckCircle size={11} className="text-success-text" />
+            <CheckCircle size={14} className="text-success-text" />
           ) : (
-            <Upload size={11} />
+            <Upload size={14} />
           )}
           {store.isImporting ? 'Importing…' : importSuccess ? 'Imported!' : 'Import'}
         </button>
@@ -139,7 +140,7 @@ export function ExplorerDataControls() {
               : 'border-border bg-surface-2 text-text-muted opacity-50 cursor-not-allowed',
           ].join(' ')}
         >
-          {store.isDeleting ? <Loader2 size={11} className="animate-spin" /> : <Trash2 size={11} />}
+          {store.isDeleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
           {store.isDeleting ? 'Deleting…' : 'Delete'}
         </button>
       </div>
@@ -154,14 +155,14 @@ export function ExplorerDataControls() {
 
       {store.exportImportError && (
         <div className="flex items-start gap-1.5 text-2xs text-error-text">
-          <AlertCircle size={10} className="mt-0.5 flex-shrink-0" />
+          <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
           <span>{store.exportImportError}</span>
         </div>
       )}
 
       {importSuccess && (
         <div className="flex items-center gap-1.5 text-2xs text-success-text">
-          <CheckCircle size={10} />
+          <CheckCircle size={14} />
           <span>Exploration graph and learned flows restored successfully.</span>
         </div>
       )}
@@ -170,7 +171,7 @@ export function ExplorerDataControls() {
         <div className="space-y-1 border-t border-border pt-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <History size={10} className="text-text-muted" />
+              <History size={14} className="text-text-muted" />
               <span className="text-2xs font-medium text-text-secondary">
                 Snapshots ({store.snapshots.length})
               </span>
@@ -195,7 +196,7 @@ export function ExplorerDataControls() {
             <div key={snap.id} className="flex items-center justify-between gap-2 text-2xs">
               <span className="truncate text-text-muted" title={snap.label ?? snap.savedAt}>
                 {snap.label ?? new Date(snap.savedAt).toLocaleString()}
-                {' · '}
+                {', '}
                 {snap.nodeCount} pages
               </span>
               <div className="flex items-center gap-1 flex-shrink-0">
@@ -207,7 +208,7 @@ export function ExplorerDataControls() {
                     'px-2 h-6 rounded-md border text-2xs font-medium transition-colors',
                     busy
                       ? 'border-border bg-surface-2 text-text-muted opacity-50 cursor-not-allowed'
-                      : 'border-border bg-surface-3 text-text-secondary hover:border-primary hover:text-primary',
+                      : 'border-border bg-surface-3 text-text-secondary hover:border-primary hover:text-primary-text',
                   ].join(' ')}
                 >
                   {store.isRestoring ? 'Restoring…' : 'Restore'}
@@ -224,7 +225,7 @@ export function ExplorerDataControls() {
                       : 'border-border bg-surface-3 text-text-muted hover:border-error hover:text-error-text',
                   ].join(' ')}
                 >
-                  <X size={10} />
+                  <X size={14} />
                 </button>
               </div>
             </div>
@@ -245,12 +246,17 @@ export function ExplorerDataControls() {
         </div>
       )}
 
-      <p className="text-2xs text-text-muted">
-        Export saves the explored page graph and learned flows. Import replaces the current exploration graph and flows.
-        Delete removes only exploration data; knowledge base, tests, and results stay untouched.
-        Snapshots are saved automatically before a re-explore or a stale-page prune — the last 10 are kept.
-        Deleting one removes only that snapshot; the current graph is untouched.
-      </p>
+      {/* Progressive disclosure: the reference text is one click away, not five
+          lines under every visit. Wording unchanged. */}
+      <Disclosure summary="What export, import, delete and snapshots do">
+        <ul className="space-y-1 text-2xs text-text-muted list-disc pl-4">
+          <li>Export saves the explored page graph and learned flows.</li>
+          <li>Import replaces the current exploration graph and flows.</li>
+          <li>Delete removes only exploration data; knowledge base, tests, and results stay untouched.</li>
+          <li>Snapshots are saved automatically before a re-explore or a stale-page prune; the last 10 are kept.</li>
+          <li>Deleting one removes only that snapshot; the current graph is untouched.</li>
+        </ul>
+      </Disclosure>
     </div>
   );
 }

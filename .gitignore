@@ -82,6 +82,7 @@ desktop.ini
 .agent/
 .cursor/
 .aider*
+.hallmark/
 
 # ─── Generated assets ────────────────────────────────────────────────────
 # Locally rasterized icon variants (regenerated from icon.svg)

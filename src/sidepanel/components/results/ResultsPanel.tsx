@@ -1,11 +1,13 @@
 import React from 'react';
-import { Download, Trash2, BarChart2, FileText, Terminal, Activity, Film, Shield, ArrowRight, Accessibility, PlayCircle, Code2, Upload } from 'lucide-react';
+import { Download, Trash2, BarChart2, FileText, FileCode2, Braces, ScanSearch, Activity, Film, ListOrdered, Shield, ArrowRight, Code2 } from 'lucide-react';
+import { MenuButton } from '../shared/MenuButton';
 import { TestReport } from './TestReport';
 import { TestDashboard } from './TestDashboard';
 import { ExecutionTimeline } from './ExecutionTimeline';
 import { Button } from '../shared/Button';
 import { useTestStore } from '../../stores/test-store';
 import { useNavigationStore } from '../../stores/navigation-store';
+import { isTabEnabled } from '../../config/feature-flags';
 import { generateHtmlReport } from '../../../utils/html-reporter';
 import { toJUnitXml } from '../../../core/report/junit-export';
 import { summarizeVerdicts } from '../../../core/report/result-adapter';
@@ -21,15 +23,12 @@ import {
   buildPlaywrightExport,
   exportInputsFromResults,
 } from '../../../core/export/playwright-export';
-import { caseIdFromTestCaseId } from '../../../core/integrations/testrail-sync';
-import { useSettingsStore } from '../../stores/settings-store';
 
 type ViewMode = 'results' | 'timeline' | 'dashboard';
 
 export function ResultsPanel() {
   const store = useTestStore();
   const goTo = useNavigationStore((s) => s.setActiveTab);
-  const settings = useSettingsStore();
   const [viewMode, setViewMode] = React.useState<ViewMode>('results');
   /**
    * Steps and assertions the Playwright exporter could not represent.
@@ -86,9 +85,6 @@ export function ResultsPanel() {
    * Not embedded in the HTML report either: frames are base64 PNGs, and inlining
    * them would add megabytes to every export whether or not anyone watches.
    */
-  /** Results that came from a TestRail import, and so can be pushed back. */
-  const hasTestRailCases = results.some((r) => caseIdFromTestCaseId(r.testCaseId) !== undefined);
-  const lastRunId = settings.testrail?.lastRunId;
 
   const recorded = results.filter((r) => (r.screencastFrames?.length ?? 0) > 0);
   const handleWatchRecording = () => {
@@ -127,18 +123,9 @@ export function ResultsPanel() {
     setExportNotice(dropped);
   };
 
-  /**
-   * Push these results back to a TestRail run.
-   *
-   * Only offered when at least one result maps to a TestRail case — a button
-   * that can only report "nothing was mapped" is noise.
-   */
-  const handlePushToTestRail = async () => {
-    const runId = Number(
-      window.prompt('TestRail run id to push these results to:', String(lastRunId ?? '')) ?? ''
-    );
-    if (!Number.isFinite(runId) || runId <= 0) return;
-    await store.pushResultsToTestRail(runId);
+  // A whole run's evidence goes with one click, so it asks first.
+  const handleClearResults = () => {
+    if (confirm('Clear all test results? Screenshots and recordings go with them.')) void store.clearResults();
   };
 
   const handleExportTestability = () => {
@@ -166,74 +153,32 @@ export function ResultsPanel() {
   return (
     <div className="flex flex-col gap-3 p-3">
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xs font-semibold text-text-primary">Test Results</h2>
-          <p className="text-2xs text-text-muted mt-0.5">
-            {passed} passed{needsReview > 0 ? ` · ${needsReview} need review` : ''} · {failed} failed ·{' '}
-            {results.length} total
-          </p>
-        </div>
-        <div className="flex items-center gap-1">
-          {recorded.length > 0 && (
-            <Button
-              variant="ghost"
-              size="xs"
-              icon={<PlayCircle size={11} />}
-              onClick={handleWatchRecording}
-              title={`Download the screen recording of "${recorded[0].testCaseTitle}"`}
-            />
-          )}
-          <Button
-            variant="ghost"
-            size="xs"
-            icon={<FileText size={11} />}
-            onClick={handleExportHtml}
-            title="Export HTML report"
+        <h2 className="text-sm font-medium text-text-primary">Test results</h2>
+        {/* Proximity: everything that produces a file sits in one labelled
+            menu; the destructive action stands apart, labelled, and confirms. */}
+        <div className="flex items-center gap-1.5">
+          <MenuButton
+            label="Export"
+            icon={Download}
+            items={[
+              { id: 'html', label: 'HTML report', description: 'A shareable page with every step', icon: FileText, onSelect: handleExportHtml },
+              { id: 'junit', label: 'JUnit XML', description: 'For CI test reporters', icon: FileCode2, onSelect: handleExportJUnit },
+              { id: 'json', label: 'JSON report', description: 'Raw results for scripts', icon: Braces, onSelect: handleExportJson },
+              { id: 'playwright', label: 'Playwright spec', description: 'Runnable in CI', icon: Code2, onSelect: handleExportPlaywright },
+              { id: 'testability', label: 'Testability report', description: 'Elements without stable test ids', icon: ScanSearch, onSelect: handleExportTestability },
+              ...(recorded.length > 0
+                ? [{ id: 'recording', label: 'Screen recording', description: recorded[0].testCaseTitle, icon: Film, onSelect: handleWatchRecording }]
+                : []),
+            ]}
           />
           <Button
-            variant="ghost"
+            variant="danger-quiet"
             size="xs"
-            icon={<Terminal size={11} />}
-            onClick={handleExportJUnit}
-            title="Export JUnit XML (for CI)"
-          />
-          <Button
-            variant="ghost"
-            size="xs"
-            icon={<Download size={11} />}
-            onClick={handleExportJson}
-            title="Export JSON report"
-          />
-          {hasTestRailCases && (
-            <Button
-              variant="ghost"
-              size="xs"
-              icon={<Upload size={11} />}
-              onClick={handlePushToTestRail}
-              title="Push these results to TestRail (status, timing and failure screenshots)"
-            />
-          )}
-          <Button
-            variant="ghost"
-            size="xs"
-            icon={<Code2 size={11} />}
-            onClick={handleExportPlaywright}
-            title="Export as a Playwright spec file (runnable in CI)"
-          />
-          <Button
-            variant="ghost"
-            size="xs"
-            icon={<Accessibility size={11} />}
-            onClick={handleExportTestability}
-            title="Export testability report (elements lacking stable test ids)"
-          />
-          <Button
-            variant="ghost"
-            size="xs"
-            icon={<Trash2 size={11} />}
-            onClick={store.clearResults}
-            title="Clear results"
-          />
+            icon={<Trash2 size={14} />}
+            onClick={handleClearResults}
+          >
+            Clear
+          </Button>
         </div>
       </div>
 
@@ -244,7 +189,7 @@ export function ResultsPanel() {
         <div className="p-2.5 bg-warning/10 border border-warning/30 rounded-lg">
           <div className="flex items-start justify-between gap-2">
             <p className="text-2xs font-medium text-warning-text">
-              {exportNotice.length} item(s) could not be exported to Playwright — verify these in
+              {exportNotice.length} item(s) could not be exported to Playwright. Verify these in
               Pathfinder:
             </p>
             <button
@@ -270,83 +215,58 @@ export function ResultsPanel() {
         </div>
       )}
 
-      {/* Outcome of the last TestRail import or push. Partial pushes list every
-          case that did not land — a silent partial sync is the worst outcome. */}
-      {store.testRailStatus && (
-        <div className="p-2.5 bg-surface-2 border border-border rounded-lg">
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-2xs text-text-primary">{store.testRailStatus.message}</p>
-            <button
-              type="button"
-              onClick={() => useTestStore.setState({ testRailStatus: null })}
-              className="text-2xs text-text-muted hover:text-text-primary flex-shrink-0"
-            >
-              Dismiss
-            </button>
+      {/* The run as a reading, not four stat tiles: the pass count set large in
+          the measured face over its total, and what needs a person beside it.
+          One surface, divided by hairlines. */}
+      <section
+        aria-label="Run summary"
+        className="grid grid-cols-[1fr_auto] rounded-lg border border-border bg-surface-2 overflow-hidden"
+      >
+        <div className="px-3 py-3">
+          <p className="font-mono text-[1.728rem] leading-none text-text-primary tracking-[-0.04em]">
+            {passed}
+            <span className="text-text-muted">/{results.length}</span>
+          </p>
+          <p className="text-2xs text-text-muted mt-1.5">passed, of {results.length} total</p>
+        </div>
+        <dl className="flex flex-col justify-center border-l border-border divide-y divide-border min-w-[8.5rem]">
+          <div className="flex items-baseline justify-between gap-3 px-3 py-2">
+            <dt className="text-2xs text-text-muted">Failed</dt>
+            <dd className={`font-mono text-xs ${failed > 0 ? 'text-error-text' : 'text-text-muted'}`}>{failed}</dd>
           </div>
-          {store.testRailStatus.failures.length > 0 && (
-            <ul className="mt-1.5 space-y-0.5">
-              {store.testRailStatus.failures.slice(0, 8).map((f, i) => (
-                <li key={i} className="text-2xs text-error-text">
-                  • {f}
-                </li>
-              ))}
-              {store.testRailStatus.failures.length > 8 && (
-                <li className="text-2xs text-text-muted">
-                  … and {store.testRailStatus.failures.length - 8} more
-                </li>
-              )}
-            </ul>
-          )}
-        </div>
-      )}
-
-      {/* Summary stats */}
-      <div className="grid grid-cols-4 gap-2 p-3 bg-surface-2 border border-border rounded-lg">
-        <div className="text-center">
-          <div className="text-lg font-bold text-success-text">{passed}</div>
-          <div className="text-2xs text-text-muted">Passed</div>
-        </div>
-        <div
-          className="text-center border-l border-border"
-          title="Passed, but something needs a human look — healed locators, or an oracle finding the test did not check for."
-        >
-          <div className={`text-lg font-bold ${needsReview > 0 ? 'text-warning-text' : 'text-text-muted'}`}>
-            {needsReview}
+          <div
+            className="flex items-baseline justify-between gap-3 px-3 py-2"
+            title="Passed, but something needs a human look: healed locators, or an oracle finding the test did not check for."
+          >
+            <dt className="text-2xs text-text-muted">Need review</dt>
+            <dd className={`font-mono text-xs ${needsReview > 0 ? 'text-warning-text' : 'text-text-muted'}`}>{needsReview}</dd>
           </div>
-          <div className="text-2xs text-text-muted">Review</div>
-        </div>
-        <div className="text-center border-x border-border">
-          <div className="text-lg font-bold text-error-text">{failed}</div>
-          <div className="text-2xs text-text-muted">Failed</div>
-        </div>
-        <div className="text-center">
-          <div className="text-lg font-bold text-text-secondary">{results.length}</div>
-          <div className="text-2xs text-text-muted">Total</div>
-        </div>
-      </div>
+        </dl>
+      </section>
 
       {/* Hand-off to the final stage — coverage/contract analysis of this run */}
+      {isTabEnabled('analysis') && (
       <button
         type="button"
         onClick={() => goTo('analysis')}
         className="flex items-center justify-between gap-2 px-2.5 py-2 bg-surface-2 border border-border rounded-lg hover:border-border-light transition-colors text-left"
       >
         <span className="flex items-center gap-2 min-w-0">
-          <Shield size={12} className="text-primary-text flex-shrink-0" />
+          <Shield size={14} className="text-primary-text flex-shrink-0" />
           <span className="text-xs text-text-primary truncate">Analyze API coverage, accessibility & contracts</span>
         </span>
         <span className="flex items-center gap-1 text-2xs text-text-muted flex-shrink-0">
-          Analysis <ArrowRight size={11} />
+          Analysis <ArrowRight size={14} />
         </span>
       </button>
+      )}
 
       {/* One SegmentedControl: this was a tab strip with no role, no aria-selected
           and no keyboard navigation. */}
       <SegmentedControl
         options={[
           { id: 'results', icon: FileText, label: 'Results' },
-          { id: 'timeline', icon: Film, label: 'Timeline' },
+          { id: 'timeline', icon: ListOrdered, label: 'Timeline' },
           { id: 'dashboard', icon: Activity, label: 'Trends' },
         ]}
         value={viewMode}

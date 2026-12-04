@@ -1,5 +1,6 @@
 import { BookOpen, Search, GitBranch, FlaskConical, BarChart2, Shield } from 'lucide-react';
 import { SegmentedControl, type SegmentOption } from '../shared/SegmentedControl';
+import { isTabEnabled } from '../../config/feature-flags';
 
 export type Tab = 'knowledge' | 'explore' | 'flows' | 'tests' | 'results' | 'analysis';
 
@@ -36,7 +37,7 @@ interface TabNavProps {
  * support, making the panel's main navigation mouse-only.
  */
 export function TabNav({ active, onChange, counts }: TabNavProps) {
-  const tabs: ReadonlyArray<SegmentOption<Tab>> = [
+  const allTabs: ReadonlyArray<SegmentOption<Tab>> = [
     { id: 'knowledge', icon: BookOpen, label: 'Knowledge' },
     { id: 'explore', icon: Search, label: 'Explore' },
     {
@@ -61,11 +62,14 @@ export function TabNav({ active, onChange, counts }: TabNavProps) {
           : {
               count: counts.resultsNeedingReview,
               emphasis: true,
-              title: `${counts.resultsNeedingReview} result(s) need review — failures and passes with findings`,
+              title: `${counts.resultsNeedingReview} result(s) need review: failures, and passes with findings`,
             },
     },
     { id: 'analysis', icon: Shield, label: 'Analysis' },
   ];
+  // Words, not icons: five stacked icon-and-label tabs did not fit a 360px
+  // panel. The icon map stays in `allTabs` for any caller that wants it.
+  const tabs = allTabs.filter((tab) => isTabEnabled(tab.id)).map(({ icon: _icon, ...tab }) => tab);
 
   return (
     <SegmentedControl
@@ -74,6 +78,7 @@ export function TabNav({ active, onChange, counts }: TabNavProps) {
       onChange={onChange}
       variant="underline"
       size="md"
+      stacked={false}
       label="Main navigation"
     />
   );

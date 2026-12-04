@@ -20,11 +20,11 @@ export function CrawlForm() {
     <div className="space-y-3">
       <div>
         <label className="block text-xs font-medium text-text-secondary mb-1.5">
-          Help Documentation URL
+          Help documentation URL
         </label>
         <div className="flex gap-2">
           <div className="relative flex-1">
-            <Globe size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
+            <Globe size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
             <input
               type="url"
               value={localUrl}
@@ -43,7 +43,7 @@ export function CrawlForm() {
           {store.isCrawling ? (
             <Button
               variant="secondary"
-              icon={<Loader2 size={11} className="animate-spin" />}
+              icon={<Loader2 size={14} className="animate-spin" />}
               disabled
             >
               Crawling…
@@ -51,7 +51,7 @@ export function CrawlForm() {
           ) : (
             <Button
               variant="primary"
-              icon={<Play size={11} />}
+              icon={<Play size={14} />}
               onClick={handleStart}
               disabled={!localUrl.trim()}
               loading={store.isCrawling}
@@ -81,7 +81,7 @@ export function CrawlForm() {
         <span className="text-2xs leading-snug">
           <span className="text-text-secondary font-medium">Render JavaScript</span>
           <span className="block text-text-muted">
-            Slower, but required for docs sites that render client-side — and for
+            Slower, but required for docs sites that render client-side, and for
             pages behind a login, which use your current session.
           </span>
         </span>
@@ -92,10 +92,10 @@ export function CrawlForm() {
           <ProgressBar
             value={progress.embedded}
             max={Math.max(progress.crawled, 1)}
-            label={progress.status === 'crawling' ? 'Crawling pages...' : 'Embedding chunks...'}
+            label={progress.status === 'crawling' ? 'Crawling pages…' : 'Embedding chunks…'}
             sublabel={
               progress.skipped > 0
-                ? `${progress.crawled} crawled · ${progress.skipped} unchanged (skipped)`
+                ? `${progress.crawled} crawled, ${progress.skipped} unchanged (skipped)`
                 : `${progress.crawled} pages`
             }
             animated

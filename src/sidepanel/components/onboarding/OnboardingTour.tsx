@@ -1,6 +1,6 @@
-import { Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Tab } from '../layout/TabNav';
-import { TOUR_STEP_COUNT } from '../../stores/onboarding-store';
+import { isTabEnabled } from '../../config/feature-flags';
 
 export interface TourStep {
   title: string;
@@ -9,43 +9,50 @@ export interface TourStep {
   tab?: Tab;
 }
 
-/** The 6-step first-run tour. Keep length in sync with TOUR_STEP_COUNT. */
-export const TOUR_STEPS: readonly TourStep[] = [
+/** Every tour step, including those for tabs hidden behind a feature flag. */
+const ALL_TOUR_STEPS: readonly TourStep[] = [
   {
     title: 'Welcome to Pathfinder',
     body: 'Your AI QA engineer in the browser. It explores your app, learns its flows, then generates and runs end-to-end tests. This quick tour walks through each tab in order.',
   },
   {
-    title: 'Knowledge — index your docs',
+    title: 'Knowledge: index your docs',
     body: 'Optional but recommended: paste your product docs URL and crawl. Pathfinder indexes the content so flows and tests are grounded in how your product actually works. No docs? Skip straight to Explore.',
     tab: 'knowledge',
   },
   {
-    title: 'Explore — map your app',
+    title: 'Explore: map your app',
     body: 'Open your app in the active tab, then click “Start Exploration”. Pathfinder maps pages, forms, and navigation into an interaction graph that grounds everything downstream.',
     tab: 'explore',
   },
   {
-    title: 'Flows — learn workflows',
-    body: 'Click “Learn Flows from Exploration” to turn the map into real user workflows (sign-in, create project, …), grounded in your docs. Then generate test cases from them — right here.',
+    title: 'Flows: learn workflows',
+    body: 'Click “Learn flows from exploration” to turn the map into real user workflows (sign-in, create project, …), grounded in your docs. Then generate test cases from them — right here.',
     tab: 'flows',
   },
   {
-    title: 'Tests — generate & run',
+    title: 'Tests: generate and run',
     body: 'Tests generated from flows land here. You can also type one-line checks in plain English or import JSON. Run them with self-healing selectors and retries.',
     tab: 'tests',
   },
   {
-    title: 'Results — review & export',
+    title: 'Results: review and export',
     body: 'See pass/fail, step-by-step timelines, screenshots, and healing metrics. Export to JUnit XML or HTML for CI.',
     tab: 'results',
   },
   {
-    title: 'Analysis — coverage & quality',
+    title: 'Analysis: coverage and quality',
     body: 'After running tests, dig deeper: which API endpoints are covered, WCAG accessibility issues, and contract validation against your OpenAPI spec. That’s the full loop!',
     tab: 'analysis',
   },
 ];
+
+/** The first-run tour: only steps whose tab is reachable in this build. */
+export const TOUR_STEPS: readonly TourStep[] = ALL_TOUR_STEPS.filter(
+  (tourStep) => !tourStep.tab || isTabEnabled(tourStep.tab)
+);
+
+const TOUR_STEP_COUNT = TOUR_STEPS.length;
 
 interface OnboardingTourProps {
   step: number;
@@ -73,20 +80,17 @@ export function OnboardingTour({ step, onNext, onBack, onSkip }: OnboardingTourP
         type="button"
         aria-label="Dismiss tour"
         onClick={onSkip}
-        className="absolute inset-0 bg-black/50 cursor-default"
+        className="absolute inset-0 bg-surface-3/80 cursor-default"
       />
 
       {/* Coach-mark card anchored at the BOTTOM so the highlighted tab at the
           top of the panel stays fully visible while the tour describes it. */}
-      <div className="relative mt-auto mb-4 mx-3 bg-surface-1 border border-border rounded-xl shadow-xl p-4">
+      <div className="relative mt-auto mb-4 mx-3 bg-surface-1 border border-border-light rounded-lg p-4">
         <div className="flex items-center gap-2 mb-2">
-          <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-primary to-indigo-600 flex items-center justify-center flex-shrink-0">
-            <Sparkles size={13} className="text-white" />
-          </div>
           <span className="text-2xs font-medium text-text-muted">Step {step + 1} of {TOUR_STEP_COUNT}</span>
         </div>
 
-        <h2 className="text-sm font-bold text-text-primary mb-1">{current.title}</h2>
+        <h2 className="text-sm font-medium text-text-primary mb-1">{current.title}</h2>
         <p className="text-xs text-text-secondary leading-relaxed">{current.body}</p>
 
         {/* Progress dots */}
@@ -95,8 +99,8 @@ export function OnboardingTour({ step, onNext, onBack, onSkip }: OnboardingTourP
             <span
               key={i}
               className={[
-                'h-1 rounded-full transition-all',
-                i === step ? 'w-4 bg-primary' : 'w-1 bg-surface-3',
+                'h-1 w-3 rounded-sm transition-colors',
+                i === step ? 'bg-primary' : 'bg-surface-3',
               ].join(' ')}
             />
           ))}
@@ -118,15 +122,15 @@ export function OnboardingTour({ step, onNext, onBack, onSkip }: OnboardingTourP
                 onClick={onBack}
                 className="flex items-center gap-1 px-2.5 py-1 text-2xs rounded-md border border-border text-text-secondary hover:bg-surface-2 transition-colors"
               >
-                <ChevronLeft size={12} /> Back
+                <ChevronLeft size={14} /> Back
               </button>
             )}
             <button
               type="button"
               onClick={onNext}
-              className="flex items-center gap-1 px-3 py-1 text-2xs font-medium rounded-md bg-primary text-white hover:bg-primary-light transition-colors"
+              className="flex items-center gap-1 h-8 px-3 text-xs font-medium rounded border border-primary bg-primary text-primary-ink hover:bg-primary-hover active:bg-primary-hover transition-colors"
             >
-              {isLast ? 'Finish' : 'Next'} {!isLast && <ChevronRight size={12} />}
+              {isLast ? 'Finish' : 'Next'} {!isLast && <ChevronRight size={14} />}
             </button>
           </div>
         </div>

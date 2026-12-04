@@ -8,6 +8,9 @@ const STORAGE_KEYS = {
   analysisReports: 'pathfinder_analysis_reports',
 } as const;
 
+/** Session-storage key for the AI key when `apiKeyStorage` is 'session'. */
+const SESSION_API_KEY = 'pathfinder_session_api_key';
+
 const DEFAULT_SETTINGS: Settings = {
   provider: 'openai',
   apiKey: '',
@@ -21,7 +24,40 @@ const DEFAULT_SETTINGS: Settings = {
   describeImages: false,
   agentMode: true,
   planningMode: 'auto',
+  apiKeyStorage: 'persistent',
+  redactPii: true,
+  mediaRetentionMb: 200,
 };
+
+/**
+ * `chrome.storage.session`: in memory only, cleared when the browser closes, and
+ * by default readable only from extension pages and the worker — never from a
+ * content script. Absent in some test environments, so callers must cope.
+ */
+function sessionArea(): chrome.storage.StorageArea | undefined {
+  return chrome.storage?.session;
+}
+
+async function readSessionKey(): Promise<string> {
+  const area = sessionArea();
+  if (!area) return '';
+  const result = await area.get(SESSION_API_KEY);
+  const value = result[SESSION_API_KEY];
+  return typeof value === 'string' ? value : '';
+}
+
+async function writeSessionKey(apiKey: string): Promise<void> {
+  const area = sessionArea();
+  if (!area) throw new Error('Session-only key storage is not available in this browser.');
+  await area.set({ [SESSION_API_KEY]: apiKey });
+}
+
+async function clearSessionKey(): Promise<void> {
+  await sessionArea()?.remove(SESSION_API_KEY);
+}
+
+/** Fields older versions persisted that must not linger (credentials included). */
+const RETIRED_FIELDS = ['testrail'] as const;
 
 function chromeGet<T>(key: string): Promise<T | undefined> {
   return new Promise((resolve, reject) => {
@@ -49,11 +85,32 @@ function chromeSet(key: string, value: unknown): Promise<void> {
 
 export const settingsStorage = {
   async get(): Promise<Settings> {
-    const stored = await chromeGet<Partial<Settings>>(STORAGE_KEYS.settings);
-    return { ...DEFAULT_SETTINGS, ...stored };
+    let stored = (await chromeGet<Record<string, unknown>>(STORAGE_KEYS.settings)) ?? {};
+    // TestRail sync was removed; its stored host/email/API key must not outlive it.
+    if (RETIRED_FIELDS.some((field) => field in stored)) {
+      const cleaned = { ...stored };
+      for (const field of RETIRED_FIELDS) delete cleaned[field];
+      await chromeSet(STORAGE_KEYS.settings, cleaned);
+      stored = cleaned;
+    }
+    const settings: Settings = { ...DEFAULT_SETTINGS, ...(stored as Partial<Settings>) };
+    if (settings.apiKeyStorage === 'session') settings.apiKey = await readSessionKey();
+    return settings;
   },
 
+  /**
+   * Persist settings, keeping the key where the user chose.
+   *
+   * In session mode the key is written ONLY to session storage and blanked in
+   * local storage, so switching modes also removes the copy left on disk.
+   */
   async save(settings: Settings): Promise<void> {
+    if (settings.apiKeyStorage === 'session') {
+      await writeSessionKey(settings.apiKey);
+      await chromeSet(STORAGE_KEYS.settings, { ...settings, apiKey: '' });
+      return;
+    }
+    await clearSessionKey();
     await chromeSet(STORAGE_KEYS.settings, settings);
   },
 

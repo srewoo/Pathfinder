@@ -12,7 +12,7 @@ export function PageGraph({ graph }: PageGraphProps) {
   if (graph.nodes.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-6">
-        <Network size={24} className="text-text-muted mb-2" />
+        <Network size={32} className="text-text-muted mb-2" />
         <p className="text-xs text-text-muted">No pages explored yet</p>
       </div>
     );
@@ -21,11 +21,11 @@ export function PageGraph({ graph }: PageGraphProps) {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between mb-1">
-        <span className="text-2xs font-medium text-text-muted uppercase tracking-wide">
-          Page Graph
+        <span className="text-2xs font-medium text-text-muted">
+          Page graph
         </span>
         <span className="text-2xs text-text-muted">
-          {graph.nodes.length} nodes · {graph.edges.length} edges
+          {graph.nodes.length} nodes, {graph.edges.length} edges
         </span>
       </div>
 
@@ -64,12 +64,12 @@ export function PageGraph({ graph }: PageGraphProps) {
                     className={[
                       'p-0.5 rounded transition-colors',
                       isReexploringThis
-                        ? 'text-primary'
+                        ? 'text-primary-text'
                         : 'text-text-muted hover:text-text-secondary disabled:opacity-40',
                     ].join(' ')}
                   >
                     <RefreshCw
-                      size={10}
+                      size={14}
                       className={isReexploringThis ? 'animate-spin' : ''}
                     />
                   </button>
@@ -88,7 +88,7 @@ export function PageGraph({ graph }: PageGraphProps) {
                     }
                     return (
                       <div key={i} className="flex items-center gap-1 text-2xs text-text-muted overflow-hidden">
-                        <span className="text-primary-text flex-shrink-0">→</span>
+                        <span className="text-text-muted flex-shrink-0" aria-hidden="true">→</span>
                         <span className="truncate min-w-0 flex-1">{toLabel}</span>
                         {edge.label && (
                           <span className="text-text-muted opacity-60 flex-shrink-0 truncate max-w-[6rem]">

@@ -115,10 +115,32 @@ runs, in roughly 25 seconds of scenario time.
 
 Everything is local. Graphs, flows, tests, results, screenshots, screencast
 frames and the vector index live in IndexedDB in the browser profile; settings
-and API keys live in `chrome.storage.local`. Nothing is sent anywhere except to
-the LLM provider you configure. **Nothing is pruned automatically** — screenshots
-and screencast frames dominate storage, and clearing data is a manual action in
-the panel.
+live in `chrome.storage.local`. Nothing is sent anywhere except to the LLM
+provider (or gateway) you configure.
+
+**Media is capped.** After every run, the oldest results lose their screenshots
+and screencast frames until stored media fits under the cap (Settings → Privacy
+& Data, default 200 MB). Verdicts, steps and errors are always kept, and a
+pruned result says so rather than looking as if nothing was captured.
+Exploration screenshots (opt-in) are not covered by the cap.
+
+### Privacy and access
+
+- **Site access is per app.** The content script is not declared for every
+  site. It is registered only for origins you grant (Explore, Crawl and Run ask
+  on first use) and injected on demand, so it never runs on pages you browse.
+- **Only the side panel can command the worker.** Messages from anything other
+  than the extension's own pages are refused, and every message is checked
+  against a strict schema before a handler sees it
+  (`src/messaging/message-guard.ts`).
+- **Personal data is redacted before AI calls** (on by default). Emails, card
+  numbers, phone numbers, SSNs and API tokens become placeholders on the way out
+  and are restored in the reply, so generated tests still contain real values.
+  Names, addresses and screenshots sent to vision models are **not** redacted.
+- **The API key can stay off disk.** "Forget the API key when the browser
+  closes" keeps it in `chrome.storage.session` only. Or point Pathfinder at
+  your organisation's LLM gateway and leave the key empty, so no secret is
+  stored in the browser at all.
 
 ### Limitations
 
@@ -128,8 +150,9 @@ the panel.
 - **The side panel's own UI is not driven by the evaluation harness.** The
   engine is exercised through the `Driver` port against a real browser; no
   scenario clicks through the panel.
-- **A live-model tier does not exist.** No measurement in this repository says
-  anything about the quality of a specific model's generated tests.
+- **The live-model tier needs your credentials** (`npm run evaluate:model`). It
+  measures cold-start generation on the fixture apps, not the full planner; it
+  reports SKIPPED without a key, never a pass. See `test/evaluation/README.md`.
 - **Five repeats** on the timing and healing scenarios expose gross
   instability. They do not prove flake freedom and are not reported as if they
   did.
@@ -145,6 +168,7 @@ the panel.
 | `npm test` | Unit and integration suites |
 | `npm run evaluate` | Defect-detection evaluation, deterministic DOM tier |
 | `npm run evaluate:browser` | The same scenarios in real Chrome with the built extension (needs a display) |
+| `npm run evaluate:model` | Live-model tier: a real model generates tests for the fixtures (needs `PATHFINDER_EVAL_API_KEY`, `PATHFINDER_EVAL_MODEL`) |
 | `npm run build` | Production extension bundle into `dist/` |
 | `npx eslint .` | Lint |
 | `npx tsc --noEmit` | Typecheck |
@@ -225,7 +249,17 @@ Pathfinder expands each line into a detailed, executable test plan with real sel
 | **OpenAI** | GPT-4o, GPT-4 Turbo | text-embedding-3-small/large |
 | **Anthropic** | Claude 3.5 Sonnet, Claude 3 Opus | API fallback |
 | **Google** | Gemini 2.0 Flash, Gemini Pro | text-embedding-004 |
+| **Chrome built-in** | Gemini Nano, on-device (Prompt API) | Local only |
 | **Local** | — | all-MiniLM-L6-v2 (free, offline) |
+
+**Chrome built-in (Gemini Nano)** runs fully offline: no API key, no cost, and
+no page content leaves the machine. It needs desktop Chrome 138+, 22 GB of free
+disk, and a GPU with more than 4 GB VRAM (or 16 GB RAM with 4+ cores). The model
+downloads once, from a click in Settings. It is a much smaller model than the
+cloud options: prompts that exceed its context window are trimmed (middle of
+the largest block, marked), and planning quality is lower. **No measurement in
+this repository covers its test quality.** The live-model evaluation runs in
+Node, where the on-device model does not exist.
 
 ---
 
@@ -245,8 +279,8 @@ Pathfinder expands each line into a detailed, executable test plan with real sel
 ### Setup
 1. Click the Pathfinder icon in Chrome to open the side panel.
 2. Go to **Settings** (gear icon) and configure:
-   - **AI Provider:** Choose OpenAI, Anthropic, or Google
-   - **API Key:** Enter your LLM API key
+   - **AI Provider:** Choose OpenAI, Anthropic, Google, or Chrome built-in (on-device)
+   - **API Key:** Enter your LLM API key (not needed for Chrome built-in — download the model instead)
    - **Embedding:** Local (free) is selected by default — no extra config needed
 
 ### Workflow
@@ -386,7 +420,7 @@ Playwright MCP adds AI capabilities to Playwright via Model Context Protocol. Ke
 | **Language** | TypeScript (ES2023, strict mode) |
 | **UI** | React 18, Zustand, TailwindCSS |
 | **Build** | Vite 5 + @crxjs/vite-plugin |
-| **AI** | OpenAI, Anthropic, Google (multi-provider) |
+| **AI** | OpenAI, Anthropic, Google, Chrome built-in Gemini Nano (multi-provider) |
 | **Local ML** | Transformers.js (all-MiniLM-L6-v2) |
 | **Storage** | IndexedDB (8 stores), Chrome Storage API |
 | **Browser Automation** | Content Scripts + Chrome DevTools Protocol |
@@ -402,7 +436,7 @@ pathfinder/
 │   ├── background/       # Service worker — orchestrates all operations
 │   ├── content/          # Content scripts — DOM actions, element detection
 │   ├── core/
-│   │   ├── ai/           # LLM providers (OpenAI, Anthropic, Google, local)
+│   │   ├── ai/           # LLM providers (OpenAI, Anthropic, Google, Chrome built-in, local)
 │   │   ├── knowledge/    # Crawler, extractor, chunker, embedder, vector search
 │   │   ├── explorer/     # Autonomous UI exploration, interaction graph
 │   │   ├── flow/         # Workflow learning and persistence

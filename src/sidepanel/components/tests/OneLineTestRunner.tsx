@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bot, Play, Sparkles, Globe, ChevronDown, ChevronUp } from 'lucide-react';
+import { Play, Globe, ChevronDown, ChevronUp, Eye, Save } from 'lucide-react';
 import { SegmentedControl } from '../shared/SegmentedControl';
 import { Button } from '../shared/Button';
 import { Badge } from '../shared/Badge';
@@ -28,7 +28,11 @@ export function OneLineTestRunner() {
   const [startSource, setStartSource] = useState<'current' | 'preset' | 'custom'>('current');
   const [customStartUrl, setCustomStartUrl] = useState('');
   const [currentTabUrl, setCurrentTabUrl] = useState('');
-  const [expanded, setExpanded] = useState(true);
+  // Progressive disclosure: open on a first visit; once tests exist, a
+  // returning user comes for the list, so the runner starts folded. A click
+  // sets an explicit choice that then wins for the rest of the session.
+  const [expandedChoice, setExpandedChoice] = useState<boolean | null>(null);
+  const expanded = expandedChoice ?? store.testCases.length === 0;
   const [loadingAction, setLoadingAction] = useState<'preview' | 'save' | 'run' | null>(null);
   const [previewedTests, setPreviewedTests] = useState<ExpandedImportedTestCase[]>([]);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -121,21 +125,18 @@ export function OneLineTestRunner() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Badge variant="primary" dot>
-              One-Line Runner
-            </Badge>
+            <h2 className="text-sm font-medium text-text-primary">One-line runner</h2>
             <Badge variant="neutral">
               {lines.length} queued
             </Badge>
           </div>
-          <h2 className="text-sm font-semibold text-text-primary mt-2">Manual checks, expanded by AI</h2>
           <p className="text-2xs text-text-muted mt-1">
             Paste one manual test per line. Pathfinder expands each line into an executable test, then saves or runs just that set.
           </p>
         </div>
         <button
-          onClick={() => setExpanded((value) => !value)}
-          className="p-1 rounded text-text-muted hover:text-text-primary hover:bg-surface-3 transition-colors"
+          onClick={() => setExpandedChoice(!expanded)}
+          className="p-2 rounded text-text-muted hover:text-text-primary hover:bg-surface-3 active:bg-surface-3 transition-colors"
           aria-label={expanded ? 'Collapse one-line runner' : 'Expand one-line runner'}
         >
           {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -152,15 +153,15 @@ export function OneLineTestRunner() {
             className="w-full bg-surface-3 border border-border rounded-lg px-3 py-2 text-xs text-text-primary placeholder-text-muted outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-colors resize-none leading-relaxed"
           />
 
-          <div className="rounded-lg border border-border bg-surface-1 p-2.5 space-y-2">
+          <div className="border-t border-border pt-3 space-y-2">
             <div className="flex items-center gap-2 text-2xs text-text-muted">
-              <Globe size={10} />
+              <Globe size={14} />
               <span className="font-medium text-text-secondary">Start URL</span>
             </div>
 
             <SegmentedControl
               options={[
-                { id: 'current', label: 'Current Page' },
+                { id: 'current', label: 'Current page' },
                 { id: 'preset', label: 'Preset URL', disabled: !selectedPreset?.startUrl },
                 { id: 'custom', label: 'Custom URL' },
               ]}
@@ -226,7 +227,7 @@ export function OneLineTestRunner() {
 
           <div className="space-y-1">
             <label className="block text-2xs font-medium text-text-secondary">
-              Shared Context
+              Shared context
               <span className="ml-1 text-text-muted font-normal">(optional)</span>
             </label>
             <textarea
@@ -247,30 +248,30 @@ export function OneLineTestRunner() {
           <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
-              icon={<Sparkles size={11} />}
+              icon={<Eye size={14} />}
               onClick={handlePreview}
               loading={loadingAction === 'preview'}
               disabled={lines.length === 0 || store.isImporting || store.isRunning}
             >
-              Preview Expansion
+              Preview expansion
             </Button>
             <Button
-              variant="primary"
-              icon={<Bot size={11} />}
+              variant="secondary"
+              icon={<Save size={14} />}
               onClick={() => handleImport(false)}
               loading={loadingAction === 'save'}
               disabled={lines.length === 0 || store.isImporting || store.isRunning}
             >
-              Save As Tests
+              Save as tests
             </Button>
             <Button
               variant="primary"
-              icon={<Play size={11} />}
+              icon={<Play size={14} />}
               onClick={() => handleImport(true)}
               loading={loadingAction === 'run'}
               disabled={lines.length === 0 || store.isImporting || store.isRunning}
             >
-              Expand And Run
+              Expand and run
             </Button>
           </div>
 
@@ -278,7 +279,7 @@ export function OneLineTestRunner() {
             <div className="space-y-2 border-t border-border pt-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-xs font-medium text-text-primary">Expansion Preview</h3>
+                  <h3 className="text-xs font-medium text-text-primary">Expansion preview</h3>
                   <p className="text-2xs text-text-muted mt-0.5">
                     Review the enriched tests before saving or running them.
                   </p>
@@ -286,9 +287,9 @@ export function OneLineTestRunner() {
                 <Badge variant="info">{previewedTests.length} tests</Badge>
               </div>
 
-              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+              <div className="max-h-72 overflow-y-auto rounded border border-border divide-y divide-border bg-surface-1">
                 {previewedTests.map((test, index) => (
-                  <div key={`${test.title}-${index}`} className="rounded-lg border border-border bg-surface-1 p-3 space-y-2">
+                  <div key={`${test.title}-${index}`} className="p-3 space-y-2">
                     <div className="flex items-start gap-2">
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-medium text-text-primary">{test.title}</p>

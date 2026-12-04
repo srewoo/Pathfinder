@@ -21,19 +21,21 @@ export function Modal({ open, onClose, title, children, width = 'max-w-sm' }: Mo
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in">
+    <div className="fixed inset-0 z-[400] flex items-center justify-center p-4 animate-fade-in" role="dialog" aria-modal="true" aria-label={title}>
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-[color-mix(in_oklab,var(--color-paper-3)_55%,var(--color-ink)_45%)] opacity-80"
         onClick={onClose}
       />
       <div
-        className={`relative w-full ${width} max-h-[calc(100vh-2rem)] bg-surface-1 border border-border rounded-xl shadow-2xl animate-slide-in overflow-hidden flex flex-col`}
+        className={`relative w-full ${width} max-h-[calc(100vh-2rem)] bg-surface-1 border border-border-light rounded-lg overflow-hidden flex flex-col`}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border flex-shrink-0">
-          <h3 className="text-sm font-semibold text-text-primary">{title}</h3>
+          <h3 className="text-sm font-medium text-text-primary">{title}</h3>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded text-text-muted hover:text-text-primary hover:bg-surface-3 transition-colors"
+            aria-label="Close"
+            className="p-1.5 rounded text-text-muted hover:text-text-primary hover:bg-surface-3 active:bg-surface-3 transition-colors"
           >
             <X size={14} />
           </button>

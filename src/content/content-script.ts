@@ -6,8 +6,16 @@ import { waitForDOMIdle, installNetworkTracker } from './dom-observer';
 import type { ContentScriptMessage, ContentScriptResponse } from '../messaging/messages';
 import type { PageSnapshot } from '../storage/schemas';
 
+// The script can now arrive twice in one page — once from the registration for
+// granted origins, once from an on-demand injection that raced it. The isolated
+// world is shared between the two, so a flag there makes the second a no-op
+// instead of a second tracker and a second message listener.
+const pathfinderGlobal = globalThis as typeof globalThis & { __pathfinderContentScript?: boolean };
+const ALREADY_LOADED = pathfinderGlobal.__pathfinderContentScript === true;
+pathfinderGlobal.__pathfinderContentScript = true;
+
 // Install network tracking early so all fetch/XHR calls are intercepted
-installNetworkTracker();
+if (!ALREADY_LOADED) installNetworkTracker();
 
 function detectFormMessageElements(): {
   hasError: boolean;
@@ -786,8 +794,11 @@ const IS_TOP_FRAME = (() => {
   try { return window.top === window.self; } catch { return false; }
 })();
 
-chrome.runtime.onMessage.addListener(
-  (message: ContentScriptMessage, _sender, sendResponse) => {
+if (!ALREADY_LOADED) chrome.runtime.onMessage.addListener(
+  (message: ContentScriptMessage, sender, sendResponse) => {
+    // Only our own service worker drives the page. Another content script of
+    // this extension (sender.tab set) has no business issuing commands here.
+    if (sender.id !== chrome.runtime.id || sender.tab !== undefined) return false;
     // Decline page-scan messages in subframes so only the top frame answers.
     if (!IS_TOP_FRAME && TOP_FRAME_ONLY_MESSAGES.has(message.type)) {
       return false;

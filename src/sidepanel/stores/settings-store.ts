@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Settings, AIProvider, Theme, ExecutionPreset, PlanningMode, TestPersonalityId } from '../../storage/schemas';
+import type { Settings, AIProvider, ApiKeyStorage, Theme, ExecutionPreset, PlanningMode, TestPersonalityId } from '../../storage/schemas';
 import { executionPresetStorage, settingsStorage } from '../../storage/chrome-storage';
 import { clearRetainedBodies } from '../../storage/response-body-store';
 import { getDefaultModel, getDefaultEmbeddingModel } from '../../core/ai/ai-client';
@@ -7,6 +7,7 @@ import { generateId } from '../../utils/hash';
 import { sendToBackground } from '../../messaging/messenger';
 import type { ModelOption } from '../../core/ai/model-catalog';
 import { hasPermissionFor, requestPermissionFor } from '../../drivers/host-permissions';
+import { resolveBaseUrl } from '../../core/ai/base-url';
 
 /**
  * Host the catalogue is fetched from, per provider.
@@ -14,11 +15,15 @@ import { hasPermissionFor, requestPermissionFor } from '../../drivers/host-permi
  * Narrow on purpose: testing an OpenAI key must not ask for access to
  * Anthropic's API. `hasPermissionFor` derives the origin pattern from the URL.
  */
-const PROVIDER_HOSTS: Record<AIProvider, string> = {
+const PROVIDER_HOSTS: Record<Exclude<AIProvider, 'chrome-builtin'>, string> = {
   openai: 'https://api.openai.com',
   anthropic: 'https://api.anthropic.com',
   google: 'https://generativelanguage.googleapis.com',
 };
+
+/** Bounds for the media retention cap, in MB. */
+export const MIN_MEDIA_MB = 20;
+export const MAX_MEDIA_MB = 2_000;
 
 export interface KeyTestStatus {
   state: 'idle' | 'testing' | 'ok' | 'error';
@@ -39,6 +44,8 @@ interface SettingsState extends Settings {
   keyTest: KeyTestStatus;
   /** Verify the key by listing the models it can call. Never throws. */
   testApiKey: () => Promise<void>;
+  /** Ask the worker whether Gemini Nano can run (the context that will call it). */
+  checkBuiltinModel: () => Promise<void>;
   load: () => Promise<void>;
   setProvider: (provider: AIProvider) => Promise<void>;
   setApiKey: (key: string) => Promise<void>;
@@ -54,6 +61,16 @@ interface SettingsState extends Settings {
   setRetainResponseBodies: (value: boolean) => Promise<void>;
   setAgentMode: (value: boolean) => Promise<void>;
   setPlanningMode: (mode: PlanningMode) => Promise<void>;
+  /** Keep the key on disk ('persistent') or only for this browser session. */
+  setApiKeyStorage: (mode: ApiKeyStorage) => Promise<void>;
+  /**
+   * Route AI calls through an organisation gateway. Must be called from a user
+   * gesture: it requests host access to the gateway's origin. Returns an error
+   * message, or undefined on success.
+   */
+  setApiBaseUrl: (url: string) => Promise<string | undefined>;
+  setRedactPii: (value: boolean) => Promise<void>;
+  setMediaRetentionMb: (mb: number) => Promise<void>;
   saveExecutionPreset: (preset: {
     id?: string;
     name: string;
@@ -68,7 +85,6 @@ interface SettingsState extends Settings {
     logoutIndicatorSelector?: string;
   }) => Promise<void>;
   setWebhook: (webhook: import('../../storage/schemas').WebhookConfig | undefined) => Promise<void>;
-  setTestRail: (testrail: Settings['testrail']) => Promise<void>;
   setTestPersonality: (personality: TestPersonalityId) => Promise<void>;
   setCustomPersonalityPrompt: (prompt: string) => Promise<void>;
   deleteExecutionPreset: (presetId: string) => Promise<void>;
@@ -90,6 +106,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   retainResponseBodies: false,
   agentMode: true,
   planningMode: 'auto' as PlanningMode,
+  apiKeyStorage: 'persistent' as ApiKeyStorage,
+  apiBaseUrl: undefined,
+  redactPii: true,
+  mediaRetentionMb: 200,
   testPersonality: 'balanced' as TestPersonalityId,
   customPersonalityPrompt: undefined,
   executionPresets: [],
@@ -115,6 +135,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       provider,
       model,
       embeddingModel,
+      // The on-device model has no embedding API; local embeddings are the pair.
+      ...(provider === 'chrome-builtin' ? { useLocalEmbeddings: true } : {}),
       modelCatalog: [],
       modelCatalogProvider: undefined,
       keyTest: { state: 'idle' },
@@ -131,13 +153,18 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   testApiKey: async () => {
     const { provider, apiKey } = get();
-    if (!apiKey.trim()) {
+    if (provider === 'chrome-builtin') {
+      await get().checkBuiltinModel();
+      return;
+    }
+    const baseUrl = get().apiBaseUrl?.trim() || undefined;
+    if (!apiKey.trim() && !baseUrl) {
       set({ keyTest: { state: 'error', message: 'Enter an API key first.' } });
       return;
     }
 
     set({ keyTest: { state: 'testing' } });
-    const host = PROVIDER_HOSTS[provider];
+    const host = baseUrl ?? PROVIDER_HOSTS[provider];
     try {
       if (!(await hasPermissionFor([host])) && !(await requestPermissionFor([host]))) {
         set({
@@ -153,7 +180,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         success: boolean;
         models?: ModelOption[];
         error?: string;
-      }>({ type: 'LIST_MODELS', payload: { provider, apiKey } });
+      }>({ type: 'LIST_MODELS', payload: { provider, apiKey, baseUrl } });
 
       if (!response?.success || !response.models) {
         set({ keyTest: { state: 'error', message: response?.error ?? 'The model list could not be read.' } });
@@ -240,6 +267,68 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     await get().save();
   },
 
+  checkBuiltinModel: async () => {
+    set({ keyTest: { state: 'testing' } });
+    try {
+      // Checked in the service worker, not here: that is where every model call
+      // runs, so its answer is the one that matters.
+      const response = await sendToBackground<{ success: boolean; models?: ModelOption[]; error?: string }>({
+        type: 'LIST_MODELS',
+        payload: { provider: 'chrome-builtin', apiKey: '' },
+      });
+      if (!response?.success || !response.models) {
+        set({ keyTest: { state: 'error', message: response?.error ?? 'Chrome built-in AI is unavailable.' } });
+        return;
+      }
+      set({
+        modelCatalog: response.models,
+        modelCatalogProvider: 'chrome-builtin',
+        keyTest: { state: 'ok', message: 'Gemini Nano can run on this device.' },
+      });
+    } catch (err) {
+      set({ keyTest: { state: 'error', message: err instanceof Error ? err.message : String(err) } });
+    }
+  },
+
+  setApiKeyStorage: async (apiKeyStorage) => {
+    set({ apiKeyStorage });
+    // save() moves the key: to session storage (blanking the on-disk copy), or
+    // back to local storage.
+    await get().save();
+  },
+
+  setApiBaseUrl: async (url) => {
+    const trimmed = url.trim();
+    if (trimmed) {
+      try {
+        resolveBaseUrl(trimmed, '');
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+      }
+      if (!(await hasPermissionFor([trimmed])) && !(await requestPermissionFor([trimmed]))) {
+        return `Permission to reach ${new URL(trimmed).origin} was declined.`;
+      }
+    }
+    set({
+      apiBaseUrl: trimmed || undefined,
+      modelCatalog: [],
+      modelCatalogProvider: undefined,
+      keyTest: { state: 'idle' },
+    });
+    await get().save();
+    return undefined;
+  },
+
+  setRedactPii: async (redactPii) => {
+    set({ redactPii });
+    await get().save();
+  },
+
+  setMediaRetentionMb: async (mb) => {
+    set({ mediaRetentionMb: Math.max(MIN_MEDIA_MB, Math.min(MAX_MEDIA_MB, Math.round(mb))) });
+    await get().save();
+  },
+
   saveExecutionPreset: async (preset) => {
     const now = new Date().toISOString();
     const existing = preset.id ? get().executionPresets.find((e) => e.id === preset.id) : undefined;
@@ -274,10 +363,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     await get().save();
   },
 
-  setTestRail: async (testrail) => {
-    set({ testrail });
-    await get().save();
-  },
+
 
   setTestPersonality: async (testPersonality) => {
     set({ testPersonality });
@@ -299,6 +385,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       modelCatalogProvider: _mcp,
       keyTest: _kt,
       testApiKey: _tak,
+      checkBuiltinModel: _cbm,
       load: _load,
       setProvider: _sp,
       setApiKey: _sk,
@@ -313,8 +400,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       setRetainResponseBodies: _rrb,
       setAgentMode: _am,
       setPlanningMode: _pm,
+      setApiKeyStorage: _aks,
+      setApiBaseUrl: _abu,
+      setRedactPii: _rp,
+      setMediaRetentionMb: _mrm,
       setWebhook: _sw,
-      setTestRail: _str,
       setTestPersonality: _tp,
       setCustomPersonalityPrompt: _cpp,
       saveExecutionPreset: _sep,

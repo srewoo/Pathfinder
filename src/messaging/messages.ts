@@ -125,7 +125,7 @@ export type BackgroundMessage =
       type: 'RESUME_TEST';
       payload: { testCaseId: string; startFromStep: number; targetOrigin?: string };
     }
-  | { type: 'LIST_MODELS'; payload: { provider: AIProvider; apiKey: string } }
+  | { type: 'LIST_MODELS'; payload: { provider: AIProvider; apiKey: string; baseUrl?: string } }
   | { type: 'PREVIEW_TESTS'; payload: { tests: unknown[] } }
   | { type: 'EXPORT_PLANS' }
   | { type: 'IMPORT_TESTS'; payload: { tests: unknown[] } }

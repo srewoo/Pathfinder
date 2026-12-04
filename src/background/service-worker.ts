@@ -12,12 +12,14 @@ import { createAiExecutionServices } from '../core/planner/ai-execution-services
 import { summarizePreflightIssues, validateExecutionPreflight } from '../core/executor/preflight';
 import { getAllFlows } from '../core/flow/flow-store';
 import { testCaseDB, planDB, clearAllData } from '../storage/indexed-db';
+import { enforceMediaRetention } from '../storage/media-retention';
 import { settingsStorage, executionPresetStorage } from '../storage/chrome-storage';
-import { createAIClient } from '../core/ai/ai-client';
+import { createAIClientFromSettings, hasAiAccess } from '../core/ai/client-from-settings';
 import { queryKnowledge } from '../core/knowledge/knowledge-query';
 import { listModels } from '../core/ai/model-catalog';
 import { broadcastToSidebar, sendToContentScript } from '../messaging/messenger';
 import type { BackgroundMessage } from '../messaging/messages';
+import { guardBackgroundMessage } from '../messaging/message-guard';
 import type { TestCase } from '../storage/schemas';
 import { captureActiveTab } from '../utils/screenshot';
 import { installPanelLifecycle, trackPanelTab } from './sw-panel-lifecycle';
@@ -45,6 +47,7 @@ import { runAccessibilityAudit, formatA11yReport } from '../core/analysis/access
 import { validateAgainstSpec, formatContractReport } from '../core/analysis/api-contract-validator';
 import type { ParsedAPISpec } from '../core/openapi/openapi-parser';
 import { installPumpListener, resumeInterruptedJobs } from './job-pump';
+import { installContentScriptRegistrar } from './content-script-registrar';
 import { installCrawlExecutors } from './crawl-job-executor';
 // Side-effect import: registers the CDP step executor with the core port
 // (fix.md §2/§3). Must happen before any step runs, so it lives at top level.
@@ -91,6 +94,8 @@ onUsageChange((usage) => {
 // before any alarm can fire — alarms survive eviction, listener registrations do
 // not.
 installPumpListener();
+// Same reason: permission listeners must be attached on every worker start.
+installContentScriptRegistrar();
 // Executors must be registered on EVERY worker start, before any alarm fires —
 // a restarted worker with no executor would fail a perfectly resumable job.
 installCrawlExecutors();
@@ -126,8 +131,16 @@ let parsedApiSpec: ParsedAPISpec | undefined;
 installPanelLifecycle();
 
 chrome.runtime.onMessage.addListener(
-  (message: BackgroundMessage, sender, sendResponse) => {
-    handleMessage(message, sender)
+  (raw: unknown, sender, sendResponse) => {
+    const guarded = guardBackgroundMessage(raw, sender, chrome.runtime.id);
+    if (!guarded.ok) {
+      // Logged with the sender's origin only — never the payload, which may
+      // carry keys, cookies or page content.
+      log.warn(guarded.error, { senderUrl: sender.url ? new URL(sender.url).origin : undefined, tab: sender.tab?.id });
+      sendResponse({ success: false, error: guarded.error });
+      return false;
+    }
+    handleMessage(guarded.message, sender)
       .then(sendResponse)
       .catch((err) => {
         const error = err instanceof Error ? err.message : String(err);
@@ -165,6 +178,15 @@ async function analysisScope(
   return { origin, pageUrl, runId, requestId };
 }
 
+/**
+ * Trim stored screenshots and recordings to the configured cap after a run.
+ * Fire-and-forget by design: housekeeping must never fail or delay a run.
+ */
+async function applyMediaRetention(): Promise<void> {
+  const settings = await settingsStorage.get().catch(() => undefined);
+  await enforceMediaRetention(settings?.mediaRetentionMb ?? 200);
+}
+
 async function handleMessage(
   message: BackgroundMessage,
   _sender: chrome.runtime.MessageSender
@@ -187,7 +209,7 @@ async function handleMessage(
 
       const settings = await settingsStorage.get();
       // API key is required when using API embeddings or image descriptions.
-      if (!settings.apiKey && (!settings.useLocalEmbeddings || settings.describeImages)) {
+      if (!hasAiAccess(settings) && (!settings.useLocalEmbeddings || settings.describeImages)) {
         const reason = settings.describeImages
           ? 'Image description requires an API key.'
           : 'Enable Local Embeddings in Settings to crawl without an API key.';
@@ -198,13 +220,7 @@ async function handleMessage(
       const crawlSignal = crawlController.signal;
       startSWKeepalive();
 
-      const aiClient = createAIClient({
-        provider: settings.provider,
-        apiKey: settings.apiKey,
-        model: settings.model,
-        embeddingModel: settings.embeddingModel,
-        useLocalEmbeddings: settings.useLocalEmbeddings,
-      });
+      const aiClient = createAIClientFromSettings(settings);
 
       // JS rendering: the crawler has always supported a tab-rendered path, but
       // nothing exposed it — so SPA documentation sites crawled as empty shells.
@@ -278,20 +294,14 @@ async function handleMessage(
       const settings = await settingsStorage.get();
       // Local embeddings need no key; API embeddings do. Saying which is the
       // difference between an actionable message and a dead panel.
-      if (!settings.apiKey && !settings.useLocalEmbeddings) {
+      if (!hasAiAccess(settings) && !settings.useLocalEmbeddings) {
         return {
           success: false,
           error:
             'Add an API key in Settings, or enable Local Embeddings, to query the knowledge base.',
         };
       }
-      const queryClient = createAIClient({
-        provider: settings.provider,
-        apiKey: settings.apiKey,
-        model: settings.model,
-        embeddingModel: settings.embeddingModel,
-        useLocalEmbeddings: settings.useLocalEmbeddings,
-      });
+      const queryClient = createAIClientFromSettings(settings);
       const result = await queryKnowledge(message.payload.query, queryClient, {
         topK: message.payload.topK,
         filterUrl: message.payload.filterUrl,
@@ -307,13 +317,7 @@ async function handleMessage(
       startSWKeepalive();
 
       const exploreSettings = await settingsStorage.get();
-      const exploreAiClient = exploreSettings.apiKey ? createAIClient({
-        provider: exploreSettings.provider,
-        apiKey: exploreSettings.apiKey,
-        model: exploreSettings.model,
-        embeddingModel: exploreSettings.embeddingModel,
-        useLocalEmbeddings: exploreSettings.useLocalEmbeddings,
-      }) : undefined;
+      const exploreAiClient = hasAiAccess(exploreSettings) ? createAIClientFromSettings(exploreSettings) : undefined;
 
       // Two scoping modes (mutually exclusive in the UI):
       //  · strict  — scan ONLY the current page (depth 0, 1 page, no link following)
@@ -443,15 +447,9 @@ async function handleMessage(
 
     case 'LEARN_FLOWS': {
       const settings = await settingsStorage.get();
-      if (!settings.apiKey) return { success: false, error: 'API key not configured' };
+      if (!hasAiAccess(settings)) return { success: false, error: 'API key not configured' };
 
-      const aiClient = createAIClient({
-        provider: settings.provider,
-        apiKey: settings.apiKey,
-        model: settings.model,
-        embeddingModel: settings.embeddingModel,
-        useLocalEmbeddings: settings.useLocalEmbeddings,
-      });
+      const aiClient = createAIClientFromSettings(settings);
 
       try {
         const flows = await learnFlows(aiClient);
@@ -464,15 +462,9 @@ async function handleMessage(
 
     case 'GENERATE_TESTS': {
       const settings = await settingsStorage.get();
-      if (!settings.apiKey) return { success: false, error: 'API key not configured' };
+      if (!hasAiAccess(settings)) return { success: false, error: 'API key not configured' };
 
-      const aiClient = createAIClient({
-        provider: settings.provider,
-        apiKey: settings.apiKey,
-        model: settings.model,
-        embeddingModel: settings.embeddingModel,
-        useLocalEmbeddings: settings.useLocalEmbeddings,
-      });
+      const aiClient = createAIClientFromSettings(settings);
 
       const flows = await getAllFlows();
       const flow = flows.find((f) => f.flowId === message.payload.flowId);
@@ -497,7 +489,7 @@ async function handleMessage(
       if (testController) return { success: false, error: 'Tests already running' };
 
       const settings = await settingsStorage.get();
-      if (!settings.apiKey) {
+      if (!hasAiAccess(settings)) {
         return { success: false, error: 'API key not configured' };
       }
 
@@ -523,13 +515,7 @@ async function handleMessage(
       testController = new AbortController();
       const testSignal = testController.signal;
 
-      const aiClient = createAIClient({
-        provider: settings.provider,
-        apiKey: settings.apiKey,
-        model: settings.model,
-        embeddingModel: settings.embeddingModel,
-        useLocalEmbeddings: settings.useLocalEmbeddings,
-      });
+      const aiClient = createAIClientFromSettings(settings);
 
       broadcastToSidebar({ type: 'TEST_STARTED', payload: { testCaseId: testCase.id } });
 
@@ -570,6 +556,7 @@ async function handleMessage(
       })
         .finally(() => {
           testController = null;
+          void applyMediaRetention();
           stopScreencast(tabId).catch(() => {});
         });
 
@@ -588,7 +575,12 @@ async function handleMessage(
       // Runs here rather than in the side panel so the provider call goes out
       // from the same context (and under the same host grant) as every other
       // AI request. The key is used for this one request and not retained.
-      const catalog = await listModels(message.payload.provider, message.payload.apiKey);
+      const catalog = await listModels(
+        message.payload.provider,
+        message.payload.apiKey,
+        fetch,
+        message.payload.baseUrl
+      );
       if (!catalog.ok) return { success: false, error: catalog.error };
       return { success: true, models: catalog.models };
     }
@@ -625,6 +617,7 @@ async function handleMessage(
         };
       } finally {
         testController = null;
+        void applyMediaRetention();
       }
     }
 
@@ -669,6 +662,7 @@ async function handleMessage(
         },
       }).finally(() => {
         testController = null;
+        void applyMediaRetention();
       });
 
       return { success: true, warnings };
@@ -678,7 +672,7 @@ async function handleMessage(
       if (testController) return { success: false, error: 'Tests already running' };
 
       const settings = await settingsStorage.get();
-      if (!settings.apiKey) {
+      if (!hasAiAccess(settings)) {
         return { success: false, error: 'API key not configured' };
       }
 
@@ -703,13 +697,7 @@ async function handleMessage(
       testController = new AbortController();
       const selectedTestSignal = testController.signal;
 
-      const aiClient = createAIClient({
-        provider: settings.provider,
-        apiKey: settings.apiKey,
-        model: settings.model,
-        embeddingModel: settings.embeddingModel,
-        useLocalEmbeddings: settings.useLocalEmbeddings,
-      });
+      const aiClient = createAIClientFromSettings(settings);
 
       const concurrency = message.payload.concurrency ?? settings.testConcurrency ?? 1;
 
@@ -752,7 +740,10 @@ async function handleMessage(
           });
           notifySuiteComplete(results, results[0]?.runId ?? 'unknown').catch(() => {});
       })
-        .finally(() => { testController = null; });
+        .finally(() => {
+          testController = null;
+          void applyMediaRetention();
+        });
 
       return { success: true, warnings: summarizePreflightIssues(preflight.warnings) };
     }
@@ -761,7 +752,7 @@ async function handleMessage(
       if (testController) return { success: false, error: 'Tests already running' };
 
       const settings = await settingsStorage.get();
-      if (!settings.apiKey) {
+      if (!hasAiAccess(settings)) {
         return { success: false, error: 'API key not configured' };
       }
 
@@ -784,13 +775,7 @@ async function handleMessage(
       testController = new AbortController();
       const allTestSignal = testController.signal;
 
-      const aiClient = createAIClient({
-        provider: settings.provider,
-        apiKey: settings.apiKey,
-        model: settings.model,
-        embeddingModel: settings.embeddingModel,
-        useLocalEmbeddings: settings.useLocalEmbeddings,
-      });
+      const aiClient = createAIClientFromSettings(settings);
 
       const concurrency = message.payload?.concurrency ?? settings.testConcurrency ?? 1;
 
@@ -871,22 +856,19 @@ async function handleMessage(
             }
           } catch { /* non-fatal — analysis failure shouldn't block test completion */ }
       })
-        .finally(() => { testController = null; });
+        .finally(() => {
+          testController = null;
+          void applyMediaRetention();
+        });
 
       return { success: true, warnings: preflightWarnings };
     }
 
     case 'EXPAND_TEST_CASE': {
       const settings = await settingsStorage.get();
-      if (!settings.apiKey) return { success: false, error: 'API key not configured' };
+      if (!hasAiAccess(settings)) return { success: false, error: 'API key not configured' };
 
-      const aiClient = createAIClient({
-        provider: settings.provider,
-        apiKey: settings.apiKey,
-        model: settings.model,
-        embeddingModel: settings.embeddingModel,
-        useLocalEmbeddings: settings.useLocalEmbeddings,
-      });
+      const aiClient = createAIClientFromSettings(settings);
 
       try {
         const testCase = await expandAndSaveTestCase(message.payload, aiClient);
@@ -901,15 +883,9 @@ async function handleMessage(
 
     case 'REGENERATE_TEST_CASE': {
       const settings = await settingsStorage.get();
-      if (!settings.apiKey) return { success: false, error: 'API key not configured' };
+      if (!hasAiAccess(settings)) return { success: false, error: 'API key not configured' };
 
-      const aiClient = createAIClient({
-        provider: settings.provider,
-        apiKey: settings.apiKey,
-        model: settings.model,
-        embeddingModel: settings.embeddingModel,
-        useLocalEmbeddings: settings.useLocalEmbeddings,
-      });
+      const aiClient = createAIClientFromSettings(settings);
 
       try {
         const testCase = await regenerateTestCaseSteps(message.payload.testCaseId, message.payload.additionalContext, aiClient);
@@ -924,18 +900,12 @@ async function handleMessage(
 
     case 'PREVIEW_TESTS': {
       const settings = await settingsStorage.get();
-      if (!settings.apiKey) return { success: false, error: 'API key not configured' };
+      if (!hasAiAccess(settings)) return { success: false, error: 'API key not configured' };
 
       const validation = validateImportFile({ tests: message.payload.tests });
       if (!validation.valid) return { success: false, error: validation.error };
 
-      const aiClient = createAIClient({
-        provider: settings.provider,
-        apiKey: settings.apiKey,
-        model: settings.model,
-        embeddingModel: settings.embeddingModel,
-        useLocalEmbeddings: settings.useLocalEmbeddings,
-      });
+      const aiClient = createAIClientFromSettings(settings);
 
       try {
         const tests = await expandImportedTests(validation.file.tests, aiClient);
@@ -947,18 +917,12 @@ async function handleMessage(
 
     case 'IMPORT_TESTS': {
       const settings = await settingsStorage.get();
-      if (!settings.apiKey) return { success: false, error: 'API key not configured' };
+      if (!hasAiAccess(settings)) return { success: false, error: 'API key not configured' };
 
       const validation = validateImportFile({ tests: message.payload.tests });
       if (!validation.valid) return { success: false, error: validation.error };
 
-      const aiClient = createAIClient({
-        provider: settings.provider,
-        apiKey: settings.apiKey,
-        model: settings.model,
-        embeddingModel: settings.embeddingModel,
-        useLocalEmbeddings: settings.useLocalEmbeddings,
-      });
+      const aiClient = createAIClientFromSettings(settings);
 
       try {
         const imported = await importAndExpandTests(validation.file.tests, aiClient, (progress) => {
@@ -1493,7 +1457,7 @@ async function prepareSingleTestRun(testCaseId: string): Promise<
   | { success: false; error: string; warnings?: string[] }
 > {
   const settings = await settingsStorage.get();
-  if (!settings.apiKey) {
+  if (!hasAiAccess(settings)) {
     return { success: false, error: 'API key not configured' };
   }
 
@@ -1516,13 +1480,7 @@ async function prepareSingleTestRun(testCaseId: string): Promise<
     return { success: false, error: 'No active tab found' };
   }
 
-  const aiClient = createAIClient({
-    provider: settings.provider,
-    apiKey: settings.apiKey,
-    model: settings.model,
-    embeddingModel: settings.embeddingModel,
-    useLocalEmbeddings: settings.useLocalEmbeddings,
-  });
+  const aiClient = createAIClientFromSettings(settings);
 
   return {
     testCase,

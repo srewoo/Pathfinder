@@ -1,4 +1,4 @@
-import { RefreshCw, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { CheckCircle, XCircle, Loader2, PlugZap } from 'lucide-react';
 import type { ModelOption } from '../../../core/ai/model-catalog';
 import type { KeyTestStatus } from '../../stores/settings-store';
 
@@ -53,7 +53,7 @@ export function ModelSelect({ label, value, onChange, options, placeholder, hint
         onChange={(e) => onChange(e.target.value)}
         className={fieldClass}
       >
-        {unknown && <option value={value}>{value} — not available to this key</option>}
+        {unknown && <option value={value}>{value} (not available to this key)</option>}
         {options.map((model) => (
           <option key={model.id} value={model.id}>
             {model.label === model.id ? model.id : `${model.label} (${model.id})`}
@@ -62,7 +62,7 @@ export function ModelSelect({ label, value, onChange, options, placeholder, hint
       </select>
       {unknown && (
         <p className="text-2xs text-warning-text">
-          This model is not in the key's catalogue and will fail when a test runs.
+          This model is not in the key’s catalogue and will fail when a test runs.
         </p>
       )}
     </div>
@@ -72,11 +72,20 @@ export function ModelSelect({ label, value, onChange, options, placeholder, hint
 interface TestKeyButtonProps {
   status: KeyTestStatus;
   onTest: () => void;
+  /** Button text; the on-device provider checks the device, not a key. */
+  label?: string;
+  busyLabel?: string;
   disabled: boolean;
 }
 
 /** Verify the key and load its model catalogue in one action. */
-export function TestKeyButton({ status, onTest, disabled }: TestKeyButtonProps) {
+export function TestKeyButton({
+  status,
+  onTest,
+  disabled,
+  label = 'Test key & load models',
+  busyLabel = 'Testing key…',
+}: TestKeyButtonProps) {
   const testing = status.state === 'testing';
 
   return (
@@ -93,22 +102,22 @@ export function TestKeyButton({ status, onTest, disabled }: TestKeyButtonProps) 
         ].join(' ')}
       >
         {testing ? (
-          <Loader2 size={11} className="animate-spin" />
+          <Loader2 size={14} className="animate-spin" />
         ) : (
-          <RefreshCw size={11} />
+          <PlugZap size={14} />
         )}
-        {testing ? 'Testing key…' : 'Test key & load models'}
+        {testing ? busyLabel : label}
       </button>
 
       {status.state === 'ok' && status.message && (
         <p className="text-2xs text-success-text flex items-start gap-1">
-          <CheckCircle size={11} className="flex-shrink-0 mt-px" />
+          <CheckCircle size={14} className="flex-shrink-0 mt-px" />
           {status.message}
         </p>
       )}
       {status.state === 'error' && status.message && (
         <p className="text-2xs text-error-text flex items-start gap-1">
-          <XCircle size={11} className="flex-shrink-0 mt-px" />
+          <XCircle size={14} className="flex-shrink-0 mt-px" />
           {/* Verbatim provider text: a paraphrase loses the detail that says
               which field is wrong. */}
           {status.message}

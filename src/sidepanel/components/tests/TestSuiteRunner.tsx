@@ -1,4 +1,6 @@
-import { Play, RotateCcw, PackageOpen, RefreshCw, Square } from 'lucide-react';
+import { Play, RotateCcw, RefreshCw, Square, ListChecks, Download } from 'lucide-react';
+import { MenuButton } from '../shared/MenuButton';
+import { Disclosure } from '../shared/Disclosure';
 import { Button } from '../shared/Button';
 import { useTestStore } from '../../stores/test-store';
 import { sendToBackground } from '../../../messaging/messenger';
@@ -37,104 +39,114 @@ export function TestSuiteRunner({
 
   return (
     <div className="p-3 bg-surface-2 border border-border rounded-lg space-y-3">
-      <div className="grid grid-cols-4 gap-1 text-center">
-        <div>
-          <div className="text-sm font-bold text-text-primary">{testCases.length}</div>
-          <div className="text-2xs text-text-muted">Total</div>
+      {/* One line of figures, not four tiles: the suite's state at a glance. */}
+      <dl className="flex items-baseline justify-between gap-2 text-2xs text-text-muted">
+        <div className="flex items-baseline gap-1">
+          <dd className="font-mono text-xs text-text-primary">{testCases.length}</dd>
+          <dt>total</dt>
         </div>
-        <div>
-          <div className="text-sm font-bold text-success-text">{passed}</div>
-          <div className="text-2xs text-text-muted">Passed</div>
+        <div className="flex items-baseline gap-1">
+          <dd className={`font-mono text-xs ${passed > 0 ? 'text-success-text' : ''}`}>{passed}</dd>
+          <dt>passed</dt>
         </div>
-        <div>
-          <div className="text-sm font-bold text-error-text">{failed}</div>
-          <div className="text-2xs text-text-muted">Failed</div>
+        <div className="flex items-baseline gap-1">
+          <dd className={`font-mono text-xs ${failed > 0 ? 'text-error-text' : ''}`}>{failed}</dd>
+          <dt>failed</dt>
         </div>
-        <div>
-          <div className="text-sm font-bold text-text-muted">{pending + running}</div>
-          <div className="text-2xs text-text-muted">Pending</div>
+        <div className="flex items-baseline gap-1">
+          <dd className="font-mono text-xs">{pending + running}</dd>
+          <dt>pending</dt>
         </div>
-      </div>
+      </dl>
 
-      <div className="grid grid-cols-2 gap-2">
+      {/* Hierarchy: one primary action, the usual follow-up beside it when it
+          applies, and every other run in a labelled menu. */}
+      <div className="flex flex-wrap items-center gap-2">
         {isRunning ? (
           <Button
             variant="danger"
-            icon={<Square size={11} />}
+            icon={<Square size={14} />}
             onClick={() => sendToBackground({ type: 'STOP_TESTS' })}
           >
-            Stop Execution
+            Stop execution
           </Button>
         ) : (
           <Button
             variant="primary"
-            icon={<Play size={11} />}
+            icon={<Play size={14} />}
             onClick={onRunAll}
             disabled={testCases.length === 0}
           >
-            Run Pending
+            Run pending
           </Button>
         )}
-        <Button
-          variant={hasFailures ? 'secondary' : 'ghost'}
-          icon={<RefreshCw size={11} />}
-          onClick={onRerunAll}
-          disabled={isRunning || testCases.length === 0}
-        >
-          Rerun All
-        </Button>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          variant={selectedCount > 0 ? 'primary' : 'ghost'}
-          icon={<PackageOpen size={11} />}
-          onClick={onRunSelected}
-          disabled={isRunning || selectedCount === 0}
-        >
-          {selectedCount > 0 ? `Run Selected (${selectedCount})` : 'Run Selected'}
-        </Button>
-        <Button
-          variant={hasFailures ? 'danger' : 'ghost'}
-          icon={<RefreshCw size={11} />}
-          onClick={onRunFailed}
-          disabled={isRunning || !hasFailures}
-        >
-          Rerun Failed
-        </Button>
-      </div>
-
-      <div className="flex gap-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<RotateCcw size={11} />}
-          onClick={onClear}
-          disabled={isRunning}
-          title="Reset test results"
+        {hasFailures && !isRunning && (
+          <Button variant="secondary" icon={<RefreshCw size={14} />} onClick={onRunFailed}>
+            Rerun failed
+          </Button>
+        )}
+        <MenuButton
+          label="More runs"
+          align="end"
+          className="ml-auto"
+          items={[
+            {
+              id: 'selected',
+              label: selectedCount > 0 ? `Run selected (${selectedCount})` : 'Run selected',
+              description: selectedCount > 0 ? 'Only the ticked tests' : 'Tick tests in the list first',
+              icon: ListChecks,
+              onSelect: onRunSelected,
+              disabled: isRunning || selectedCount === 0,
+            },
+            {
+              id: 'rerun-all',
+              label: 'Rerun all',
+              description: 'Every test, including ones that passed',
+              icon: RefreshCw,
+              onSelect: onRerunAll,
+              disabled: isRunning || testCases.length === 0,
+            },
+            {
+              id: 'export-plans',
+              label: 'Export plans',
+              description: 'For the command-line runner',
+              icon: Download,
+              onSelect: () => void store.exportPlans(),
+              disabled: isRunning || testCases.length === 0,
+            },
+            {
+              id: 'reset',
+              label: 'Reset results',
+              description: 'Mark every test as not yet run',
+              icon: RotateCcw,
+              tone: 'danger',
+              onSelect: () => {
+                if (confirm('Reset every test to not yet run?')) onClear();
+              },
+              disabled: isRunning,
+            },
+          ]}
         />
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<PackageOpen size={11} />}
-          onClick={store.exportPlans}
-          disabled={isRunning || testCases.length === 0}
-          title="Export plans for CLI runner"
-        />
       </div>
 
-      <div className="space-y-1">
-        <label className="text-2xs text-text-muted font-medium">Run against URL (optional)</label>
+      {/* Disclosure: most runs use the explored app; the override stays one
+          click away and shows itself while set. */}
+      <Disclosure
+        summary="Run against another URL"
+        hint={store.targetOrigin || undefined}
+        defaultOpen={Boolean(store.targetOrigin)}
+      >
         <input
           type="url"
-          className="w-full text-xs bg-surface-1 border border-border rounded px-2 py-1 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-primary"
+          aria-label="Run against URL"
+          className="w-full h-8 text-xs bg-surface-3 border border-border rounded px-3 text-text-primary placeholder:text-text-muted focus:border-primary font-mono"
           placeholder="https://staging.example.com"
           value={store.targetOrigin}
           onChange={(e) => store.setTargetOrigin(e.target.value)}
           disabled={isRunning}
-          title="Override the explored origin — tests will run against this URL instead"
+          title="Override the explored origin; tests will run against this URL instead"
         />
-      </div>
+      </Disclosure>
     </div>
   );
 }
