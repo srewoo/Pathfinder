@@ -42,8 +42,8 @@ export function TestPersonalitySelect({
     <div className="space-y-2">
       <label className="block text-xs font-medium text-text-secondary">
         <div className="flex items-center gap-1.5">
-          <Drama size={11} className="text-text-muted" />
-          Test Personality
+          <Drama size={14} className="text-text-muted" />
+          Test personality
         </div>
       </label>
 
@@ -69,7 +69,7 @@ export function TestPersonalitySelect({
             onChange={(e) => onCustomPromptChange(e.target.value.slice(0, MAX_CUSTOM_PROMPT))}
             rows={3}
             maxLength={MAX_CUSTOM_PROMPT}
-            placeholder="e.g. Focus on multi-tenant data isolation — every test should verify one tenant cannot read another's records."
+            placeholder="e.g. Focus on multi-tenant data isolation: every test should verify one tenant cannot read another's records."
             className="w-full bg-surface-3 border border-border rounded-lg px-3 py-2 text-xs text-text-primary placeholder-text-muted outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-colors resize-y"
           />
           <div className="flex items-center justify-between gap-2">
@@ -84,12 +84,12 @@ export function TestPersonalitySelect({
             // Without text, custom falls back to balanced — say so rather than
             // letting the user believe a personality is being applied.
             <p className="text-2xs text-warning-text">
-              Empty — generation falls back to Balanced until you describe what to focus on.
+              Empty: generation falls back to Balanced until you describe what to focus on.
             </p>
           )}
           {tooShort && (
             <p className="text-2xs text-warning-text">
-              Too short to steer generation — describe what to focus on in a sentence.
+              Too short to steer generation. Describe what to focus on in a sentence.
             </p>
           )}
         </div>

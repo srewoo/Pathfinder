@@ -41,8 +41,8 @@ export function KnowledgeExportImport() {
 
   return (
     <div className="space-y-2">
-      <p className="text-2xs font-medium text-text-muted uppercase tracking-wide">
-        Export / Import
+      <p className="text-2xs font-medium text-text-muted">
+        Export and import
       </p>
 
       <div className="flex gap-2">
@@ -58,16 +58,16 @@ export function KnowledgeExportImport() {
           className={[
             'flex-1 flex items-center justify-center gap-1.5 h-8 rounded-lg border text-xs font-medium transition-colors',
             hasData && !store.isExporting && !store.isCrawling
-              ? 'border-border bg-surface-3 text-text-secondary hover:border-primary hover:text-primary'
+              ? 'border-border bg-surface-3 text-text-secondary hover:border-primary hover:text-primary-text'
               : 'border-border bg-surface-2 text-text-muted opacity-50 cursor-not-allowed',
           ].join(' ')}
         >
           {store.isExporting ? (
-            <Loader size={11} className="animate-spin" />
+            <Loader size={14} className="animate-spin" />
           ) : exportSuccess ? (
-            <CheckCircle size={11} className="text-success-text" />
+            <CheckCircle size={14} className="text-success-text" />
           ) : (
-            <Download size={11} />
+            <Download size={14} />
           )}
           {store.isExporting ? 'Exporting…' : exportSuccess ? 'Downloaded!' : 'Export'}
           {hasData && !store.isExporting && !exportSuccess && (
@@ -83,16 +83,16 @@ export function KnowledgeExportImport() {
           className={[
             'flex-1 flex items-center justify-center gap-1.5 h-8 rounded-lg border text-xs font-medium transition-colors',
             !store.isImporting && !store.isCrawling
-              ? 'border-border bg-surface-3 text-text-secondary hover:border-info hover:text-info'
+              ? 'border-border bg-surface-3 text-text-secondary hover:border-info hover:text-info-text'
               : 'border-border bg-surface-2 text-text-muted opacity-50 cursor-not-allowed',
           ].join(' ')}
         >
           {store.isImporting ? (
-            <Loader size={11} className="animate-spin" />
+            <Loader size={14} className="animate-spin" />
           ) : importSuccess ? (
-            <CheckCircle size={11} className="text-success-text" />
+            <CheckCircle size={14} className="text-success-text" />
           ) : (
-            <Upload size={11} />
+            <Upload size={14} />
           )}
           {store.isImporting ? 'Importing…' : importSuccess ? 'Imported!' : 'Import'}
         </button>
@@ -110,7 +110,7 @@ export function KnowledgeExportImport() {
       {/* ── Status messages ── */}
       {importSuccess && (
         <div className="flex items-center gap-1.5 text-2xs text-success-text">
-          <CheckCircle size={10} />
+          <CheckCircle size={14} />
           <span>
             {store.documents.length} docs and {store.vectorCount} vectors imported successfully.
           </span>
@@ -119,7 +119,7 @@ export function KnowledgeExportImport() {
 
       {store.exportImportError && (
         <div className="flex items-start gap-1.5 text-2xs text-error-text">
-          <AlertCircle size={10} className="mt-0.5 flex-shrink-0" />
+          <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
           <span>{store.exportImportError}</span>
         </div>
       )}
@@ -132,7 +132,7 @@ export function KnowledgeExportImport() {
 
       <p className="text-2xs text-text-muted">
         Export saves all crawled text and embeddings as a JSON file.
-        Import restores from a previous export — existing data is replaced.
+        Import restores from a previous export; existing data is replaced.
       </p>
     </div>
   );

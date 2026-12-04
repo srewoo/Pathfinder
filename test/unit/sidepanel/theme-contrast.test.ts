@@ -14,16 +14,30 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { assessContrast } from '../../../src/core/analysis/contrast';
 
-const css = readFileSync('src/sidepanel/index.css', 'utf8');
+// The system lives in two files: Console's tokens (with the light colourway) and
+// the panel's own names mapped onto them in index.css.
+const css = ['src/sidepanel/tokens.css', 'src/sidepanel/index.css']
+  .map((file) => readFileSync(file, 'utf8'))
+  .join('\n');
 
-/** Read a custom property from the `:root` (dark) or `.light` block. */
+/** Every custom property declared in blocks with exactly this selector. */
+function declarations(selector: ':root' | '.light'): Map<string, string> {
+  const out = new Map<string, string>();
+  const escaped = selector.replace('.', '\\.');
+  const blocks = new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`, 'g');
+  for (const block of css.matchAll(blocks)) {
+    for (const d of block[1].matchAll(/--([\w-]+):\s*([^;]+);/g)) out.set(d[1], d[2].trim());
+  }
+  return out;
+}
+
+const ROOT = declarations(':root');
+const LIGHT = declarations('.light');
+
+/** Resolve a custom property for a theme, following `var()` aliases. */
 function token(name: string, theme: 'dark' | 'light'): string {
-  const blockStart = theme === 'dark' ? css.indexOf(':root {') : css.indexOf('.light {');
-  const block = css.slice(blockStart, css.indexOf('}', blockStart));
-  const m = new RegExp(`--${name}:\\s*([^;]+);`).exec(block);
-  if (!m) throw new Error(`token --${name} not found in the ${theme} block`);
-  const value = m[1].trim();
-  // Aliases (`var(--success)`) resolve against the same theme.
+  const value = (theme === 'light' ? LIGHT.get(name) : undefined) ?? ROOT.get(name);
+  if (!value) throw new Error(`token --${name} not found for the ${theme} theme`);
   const alias = /^var\(--([\w-]+)\)$/.exec(value);
   return alias ? token(alias[1], theme) : value;
 }
@@ -77,18 +91,37 @@ describe('white on a semantic fill', () => {
     // The Positive/Negative/Edge pills used `text-white` on emerald (2.54:1) and amber
     // (2.15:1) — illegible. This records WHY tinted treatments are used instead: white
     // simply does not pass on these hues, so no future change should reintroduce it.
+    // Console's light green is dark enough that white now clears AA on it (5.2:1),
+    // so the premise holds for the amber in both modes and the green in dark only.
+    // The ban itself no longer rests on this: the `text-white` source scan below
+    // enforces it for every fill.
     for (const theme of ['dark', 'light'] as const) {
-      expect(ratio('#ffffff', token('success', theme))).toBeLessThan(4.5);
-      expect(ratio('#ffffff', token('warning', theme))).toBeLessThan(4.5);
+      expect(ratio('#ffffff', token('warning', theme)), `${theme} white on amber`).toBeLessThan(4.5);
+    }
+    expect(ratio('#ffffff', token('success', 'dark')), 'dark white on green').toBeLessThan(4.5);
+  });
+
+  it('given_the_amber_primary_fill_then_its_dark_ink_passes_and_white_does_not', () => {
+    // Console's primary control is an amber fill carrying dark ink in both modes.
+    // White fails on it, which is why `text-white` must not come back.
+    for (const theme of ['dark', 'light'] as const) {
+      expect(ratio(token('primary-ink', theme), token('primary', theme)), `${theme} ink on amber`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio('#ffffff', token('primary', theme)), `${theme} white on amber`).toBeLessThan(4.5);
     }
   });
 
-  it('given_the_primary_fill_then_white_text_DOES_pass_on_it', () => {
-    // Which is why `bg-primary text-white` is the one inverted treatment kept — the
-    // active segment and the primary button rely on it.
-    for (const theme of ['dark', 'light'] as const) {
-      expect(ratio('#ffffff', token('primary', theme))).toBeGreaterThanOrEqual(4.5);
-    }
+  it('given_the_sidepanel_source_then_no_text_white_remains', () => {
+    const offenders: string[] = [];
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) { walk(full); continue; }
+        if (!entry.name.endsWith('.tsx')) continue;
+        for (const m of readFileSync(full, 'utf8').matchAll(/(?<![\w-])text-white(?![\w-])/g)) offenders.push(`${full}: ${m[0]}`);
+      }
+    };
+    walk('src/sidepanel');
+    expect(offenders).toEqual([]);
   });
 });
 
@@ -106,7 +139,7 @@ describe('the panel does not use the raw semantic tokens as text', () => {
         // Only the TEXT utility: bg-, border-, shadow-, ring- and /opacity forms are
         // fills and are meant to use the base token.
         const src = readFileSync(full, 'utf8');
-        const rx = /(?<![\w-])text-(warning|success|error|primary-light)(?![\w/-])/g;
+        const rx = /(?<![\w-])text-(warning|success|error|primary-light|primary|info)(?![\w/-])/g;
         for (const m of src.matchAll(rx)) offenders.push(`${full}: ${m[0]}`);
       }
     };

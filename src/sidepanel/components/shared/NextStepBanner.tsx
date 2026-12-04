@@ -1,4 +1,4 @@
-import { CheckCircle2, ArrowRight, X } from 'lucide-react';
+import { CheckCircle2, X } from 'lucide-react';
 
 interface NextStepBannerProps {
   /** Headline confirming what just finished, e.g. "App mapped — 24 pages". */
@@ -20,7 +20,7 @@ interface NextStepBannerProps {
  */
 export function NextStepBanner({ title, detail, ctaLabel, onContinue, onDismiss }: NextStepBannerProps) {
   return (
-    <div className="flex items-center gap-2.5 p-2.5 bg-success/10 border border-success/30 rounded-lg">
+    <div className="flex items-center gap-2.5 p-2.5 bg-success-dim border border-border-light rounded-lg">
       <CheckCircle2 size={16} className="text-success-text flex-shrink-0" />
       <div className="flex-1 min-w-0">
         <p className="text-xs font-medium text-text-primary truncate">{title}</p>
@@ -29,18 +29,18 @@ export function NextStepBanner({ title, detail, ctaLabel, onContinue, onDismiss 
       <button
         type="button"
         onClick={onContinue}
-        className="flex items-center gap-1 px-2.5 py-1 text-2xs font-medium rounded-md bg-primary text-white hover:bg-primary-light transition-colors flex-shrink-0"
+        className="h-8 px-3 text-xs font-medium rounded border border-primary bg-primary text-primary-ink hover:bg-primary-hover active:bg-primary-hover transition-colors flex-shrink-0 whitespace-nowrap"
       >
-        {ctaLabel} <ArrowRight size={12} />
+        {ctaLabel}
       </button>
       {onDismiss && (
         <button
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss"
-          className="text-text-muted hover:text-text-secondary transition-colors flex-shrink-0"
+          className="p-1 rounded text-text-muted hover:text-text-primary hover:bg-surface-3 active:bg-surface-3 transition-colors flex-shrink-0"
         >
-          <X size={13} />
+          <X size={14} />
         </button>
       )}
     </div>

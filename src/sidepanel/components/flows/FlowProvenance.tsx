@@ -29,7 +29,7 @@ export function FlowProvenancePanel({
   return (
     <div className="space-y-1.5 rounded-md border border-border bg-surface-1 p-2">
       <Row
-        icon={<Eye size={10} />}
+        icon={<Eye size={14} />}
         label="Observed"
         badge={
           provenance.inferredSteps === 0 && provenance.totalSteps > 0 ? (
@@ -42,7 +42,7 @@ export function FlowProvenancePanel({
       />
 
       <Row
-        icon={<BookOpen size={10} />}
+        icon={<BookOpen size={14} />}
         label="Documented"
         badge={
           provenance.documentationRefs > 0 ? (
@@ -56,7 +56,7 @@ export function FlowProvenancePanel({
       />
 
       <Row
-        icon={<PlayCircle size={10} />}
+        icon={<PlayCircle size={14} />}
         label="Replayed"
         badge={<Badge variant={replayVariant(replay.kind)}>{replayLabel(replay.kind)}</Badge>}
         detail={lines.replay}
@@ -79,12 +79,12 @@ export function FlowProvenancePanel({
                 className="text-primary-text hover:underline inline-flex items-center gap-1"
               >
                 {ref.section || ref.url}
-                <ExternalLink size={8} />
+                <ExternalLink size={14} aria-hidden="true" />
               </a>
               {/* Labelled as a ranking signal for the same reason it is in the
                   knowledge panel: it orders passages within one retrieval and
                   is not a probability that the documentation is right. */}
-              <span className="ml-1">· ranking signal {ref.score.toFixed(2)}</span>
+              <span className="ml-1">(ranking signal {ref.score.toFixed(2)})</span>
               {ref.snippet && (
                 <span className="block text-text-muted/80 mt-0.5 line-clamp-2">{ref.snippet}</span>
               )}

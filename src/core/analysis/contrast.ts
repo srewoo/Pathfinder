@@ -56,7 +56,41 @@ export function parseCssColor(value: string): Rgb | null {
       };
     }
   }
+  const oklch = /^oklch\(\s*([\d.]+%?)\s+([\d.]+%?)\s+([\d.]+|none)(?:deg)?\s*(?:\/\s*([\d.]+%?))?\s*\)$/.exec(v);
+  if (oklch) return oklchToRgb(oklch);
   return null;
+}
+
+/**
+ * OKLCH to sRGB (CSS Color 4). Chrome's `getComputedStyle` reports a colour in
+ * the space it was authored in, so a page styled in OKLCH (Tailwind v4's
+ * default palette) returns `oklch(...)`; without this the audit marked every
+ * such colour unassessable and skipped it.
+ */
+function oklchToRgb(m: RegExpExecArray): Rgb {
+  const num = (raw: string, percentScale: number): number =>
+    raw.endsWith('%') ? (parseFloat(raw) / 100) * percentScale : parseFloat(raw);
+  const L = num(m[1], 1);
+  const C = num(m[2], 0.4);
+  const h = m[3] === 'none' ? 0 : (parseFloat(m[3]) * Math.PI) / 180;
+  const a = m[4] === undefined ? 1 : num(m[4], 1);
+
+  const A = C * Math.cos(h);
+  const B = C * Math.sin(h);
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const mm = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  const linear = [
+    4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * mm + 1.707614701 * s,
+  ];
+  const [r, g, bl] = linear.map((x) => {
+    const c = Math.min(1, Math.max(0, x));
+    const encoded = c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+    return Math.round(encoded * 255);
+  });
+  return { r, g, b: bl, a: isNaN(a) ? 1 : a };
 }
 
 /** Composite a possibly-translucent foreground over an opaque backdrop. */

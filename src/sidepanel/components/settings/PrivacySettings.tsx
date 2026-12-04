@@ -27,7 +27,7 @@ function ToggleRow({ checked, onToggle, icon, title, children }: ToggleRowProps)
         ].join(' ')}
       >
         <div className={`mt-0.5 flex-shrink-0 w-4 h-4 rounded border-2 flex items-center justify-center ${checked ? 'border-primary bg-primary' : 'border-border'}`}>
-          {checked && <div className="w-1.5 h-1.5 bg-white rounded-sm" />}
+          {checked && <div className="w-1.5 h-1.5 bg-primary-ink rounded-sm" />}
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
@@ -55,7 +55,7 @@ function GatewaySettings() {
   return (
     <div className="space-y-1.5">
       <label htmlFor="api-base-url" className="flex items-center gap-1.5 text-xs font-medium text-text-secondary">
-        <Network size={11} /> Custom API endpoint (optional)
+        <Network size={14} /> Custom API endpoint (optional)
       </label>
       <div className="flex items-center gap-1.5">
         <input
@@ -71,7 +71,7 @@ function GatewaySettings() {
         </Button>
       </div>
       <p className="text-2xs text-text-muted">
-        Route AI calls through your organisation&apos;s gateway or proxy. If it injects the key, leave the key field empty —
+        Route AI calls through your organisation&apos;s gateway or proxy. If it injects the key, leave the key field empty;
         nothing secret is then stored in the browser.
       </p>
       {error && <p role="alert" className="text-2xs text-error-text break-words">{error}</p>}
@@ -86,7 +86,7 @@ function MediaRetention() {
   return (
     <div className="space-y-1.5">
       <label htmlFor="media-retention" className="flex items-center gap-1.5 text-xs font-medium text-text-secondary">
-        <HardDrive size={11} /> Screenshot &amp; recording storage cap (MB)
+        <HardDrive size={14} /> Screenshot &amp; recording storage cap (MB)
       </label>
       <input
         id="media-retention"
@@ -113,15 +113,12 @@ export function PrivacySettings() {
 
   return (
     <div className="flex flex-col gap-3">
-      <div>
-        <h2 className="text-xs font-semibold text-text-primary mb-1">Privacy &amp; Data</h2>
-        <p className="text-2xs text-text-muted">What leaves the browser, and what stays on this device.</p>
-      </div>
+      <p className="text-2xs text-text-muted -mt-1">What leaves the browser, and what stays on this device.</p>
 
       <ToggleRow
         checked={redact}
         onToggle={() => void store.setRedactPii(!redact)}
-        icon={<EyeOff size={11} className="text-primary flex-shrink-0" />}
+        icon={<EyeOff size={14} className="text-text-muted flex-shrink-0" />}
         title="Redact personal data before AI calls"
       >
         Emails, card numbers, phone numbers, SSNs and API tokens are replaced with placeholders before text is sent
@@ -131,10 +128,10 @@ export function PrivacySettings() {
       <ToggleRow
         checked={sessionOnly}
         onToggle={() => void store.setApiKeyStorage(sessionOnly ? 'persistent' : 'session')}
-        icon={<KeyRound size={11} className="text-primary flex-shrink-0" />}
+        icon={<KeyRound size={14} className="text-text-muted flex-shrink-0" />}
         title="Forget the API key when the browser closes"
       >
-        Keeps the key in memory only — never written to disk and not readable by page scripts. You re-enter it
+        Keeps the key in memory only: never written to disk and not readable by page scripts. You re-enter it
         after a restart.
       </ToggleRow>
 

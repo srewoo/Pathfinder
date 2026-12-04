@@ -62,12 +62,14 @@ export function TabNav({ active, onChange, counts }: TabNavProps) {
           : {
               count: counts.resultsNeedingReview,
               emphasis: true,
-              title: `${counts.resultsNeedingReview} result(s) need review — failures and passes with findings`,
+              title: `${counts.resultsNeedingReview} result(s) need review: failures, and passes with findings`,
             },
     },
     { id: 'analysis', icon: Shield, label: 'Analysis' },
   ];
-  const tabs = allTabs.filter((tab) => isTabEnabled(tab.id));
+  // Words, not icons: five stacked icon-and-label tabs did not fit a 360px
+  // panel. The icon map stays in `allTabs` for any caller that wants it.
+  const tabs = allTabs.filter((tab) => isTabEnabled(tab.id)).map(({ icon: _icon, ...tab }) => tab);
 
   return (
     <SegmentedControl
@@ -76,6 +78,7 @@ export function TabNav({ active, onChange, counts }: TabNavProps) {
       onChange={onChange}
       variant="underline"
       size="md"
+      stacked={false}
       label="Main navigation"
     />
   );

@@ -1,8 +1,9 @@
-import { Bug, Settings, Sun, Moon, HelpCircle, Globe } from 'lucide-react';
+import { Settings, Sun, Moon, HelpCircle } from 'lucide-react';
 import { useSettingsStore } from '../../stores/settings-store';
 import { useActiveOrigin, shortOrigin } from './AppContext';
 import { hasAiAccess } from '../../../core/ai/client-from-settings';
 import type { AIProvider } from '../../../storage/schemas';
+import { BrandMark } from './BrandMark';
 
 interface HeaderProps {
   onSettingsClick: () => void;
@@ -40,23 +41,22 @@ export function Header({ onSettingsClick, onHelpClick, runState }: HeaderProps) 
   const toggleTheme = () => setTheme(isLight ? 'dark' : 'light');
 
   return (
-    <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-border bg-surface-1 flex-shrink-0">
+    <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border bg-surface flex-shrink-0">
       <div className="flex items-center gap-2 min-w-0">
-        <div className="w-5 h-5 rounded-md bg-gradient-to-br from-primary to-indigo-600 flex items-center justify-center shadow-sm flex-shrink-0">
-          <Bug size={11} className="text-white" />
-        </div>
+        <BrandMark size={20} />
         <div className="min-w-0">
-          <h1 className="text-xs font-bold text-text-primary leading-none tracking-tight">
+          {/* The wordmark beside the Route P mark, the same mark as the extension icon. */}
+          <h1 className="text-sm font-medium text-text-primary leading-none tracking-[-0.02em]">
             Pathfinder
           </h1>
-          <p className="flex items-center gap-1 text-2xs leading-tight mt-0.5 min-w-0">
+          <p className="flex items-center gap-1 text-2xs leading-tight mt-1 min-w-0">
             {runState ? (
               <span className="text-primary-text truncate">{runState}</span>
             ) : (
               <>
-                <Globe size={9} className="flex-shrink-0 text-text-muted" />
+                {/* The page under test is a reading, so it is set in the measured face. */}
                 <span
-                  className={`truncate ${known ? 'text-text-muted' : 'text-warning-text'}`}
+                  className={`truncate font-mono ${known ? 'text-text-muted' : 'text-warning-text'}`}
                   title={known ? origin : 'No page is open in this window'}
                 >
                   {/* Explicitly unknown rather than a plausible-looking guess:
@@ -73,46 +73,45 @@ export function Header({ onSettingsClick, onHelpClick, runState }: HeaderProps) 
 
       <div className="flex items-center gap-1 flex-shrink-0">
         <span
-          className="flex items-center gap-1 mr-0.5"
+          className="mr-1"
           title={
             provider === 'chrome-builtin'
-              ? 'Gemini Nano runs on this device — no key needed'
+              ? 'Gemini Nano runs on this device; no key needed'
               : hasKey ? `${providerLabel[provider]} key configured` : 'No API key configured'
           }
         >
-          <span className={`w-1.5 h-1.5 rounded-full ${hasKey ? 'bg-success' : 'bg-warning'}`} />
-          <span className="text-2xs text-text-muted hidden min-[340px]:inline">
+          <span className={`text-2xs hidden min-[340px]:inline ${hasKey ? 'text-text-muted' : 'text-warning-text'}`}>
             {hasKey ? providerLabel[provider] : 'No key'}
           </span>
         </span>
 
         <button
           onClick={toggleTheme}
-          className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-surface-3 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          className="p-1.5 rounded text-text-muted hover:text-text-primary hover:bg-surface-3 active:bg-surface-3 transition-colors"
           title={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
           aria-label={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
         >
-          {isLight ? <Moon size={13} /> : <Sun size={13} />}
+          {isLight ? <Moon size={14} /> : <Sun size={14} />}
         </button>
 
         {onHelpClick && (
           <button
             onClick={onHelpClick}
-            className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-surface-3 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            className="p-1.5 rounded text-text-muted hover:text-text-primary hover:bg-surface-3 active:bg-surface-3 transition-colors"
             title="Replay getting-started tour"
             aria-label="Replay getting-started tour"
           >
-            <HelpCircle size={13} />
+            <HelpCircle size={14} />
           </button>
         )}
 
         <button
           onClick={onSettingsClick}
-          className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-surface-3 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          className="p-1.5 rounded text-text-muted hover:text-text-primary hover:bg-surface-3 active:bg-surface-3 transition-colors"
           title="Settings"
           aria-label="Settings"
         >
-          <Settings size={13} />
+          <Settings size={14} />
         </button>
       </div>
     </div>

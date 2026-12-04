@@ -49,9 +49,10 @@ interface SegmentedControlProps<T extends string> {
   className?: string;
 }
 
+// App density: 32px segments, 40px top-level tabs.
 const sizeClasses = {
-  sm: 'text-2xs py-1.5 px-2 gap-1',
-  md: 'text-xs py-2 px-2.5 gap-1.5',
+  sm: 'text-2xs h-8 px-2 gap-1',
+  md: 'text-xs h-10 px-2 gap-1',
 } as const;
 
 const iconSize = { sm: 12, md: 14 } as const;
@@ -87,8 +88,10 @@ export function SegmentedControl<T extends string>({
 
   const container =
     variant === 'underline'
-      ? 'flex border-b border-border flex-shrink-0 bg-surface-1'
-      : 'flex gap-1 p-1 rounded-lg bg-surface-2 border border-border';
+      ? // Scrolls rather than clips when five tabs and their counts outgrow a
+        // narrow panel.
+        'flex border-b border-border flex-shrink-0 bg-surface overflow-x-auto scrollbar-thin'
+      : 'flex gap-0.5 p-0.5 rounded bg-surface-3 border border-border';
 
   return (
     <div role="tablist" aria-label={label} aria-orientation="horizontal" className={`${container} ${className}`}>
@@ -97,12 +100,12 @@ export function SegmentedControl<T extends string>({
         const isActive = option.id === value;
         const active =
           variant === 'underline'
-            ? 'border-primary text-primary-text bg-primary/5'
-            : 'bg-primary text-white';
+            ? 'border-primary text-text-primary'
+            : 'bg-surface-1 text-text-primary shadow-[inset_0_0_0_1px_var(--border-light)]';
         const inactive =
           variant === 'underline'
-            ? 'border-transparent text-text-muted hover:text-text-secondary hover:bg-surface-2'
-            : 'text-text-muted hover:text-text-secondary hover:bg-surface-3';
+            ? 'border-transparent text-text-muted hover:text-text-primary'
+            : 'text-text-muted hover:text-text-primary active:bg-surface-1';
         return (
           <button
             key={option.id}
@@ -116,11 +119,10 @@ export function SegmentedControl<T extends string>({
             onKeyDown={(e) => onKeyDown(e, index)}
             title={option.title ?? option.label}
             className={[
-              'flex-1 flex items-center justify-center font-medium transition-colors',
-              'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+              'flex-1 flex items-center justify-center font-medium transition-colors whitespace-nowrap',
               'disabled:opacity-50 disabled:cursor-not-allowed',
               isStacked ? 'flex-col' : 'flex-row',
-              variant === 'underline' ? 'border-b-2 -mb-px' : 'rounded-md',
+              variant === 'underline' ? 'border-b-2 -mb-px min-w-max' : 'rounded-sm',
               sizeClasses[size],
               isActive ? active : inactive,
             ].join(' ')}
@@ -132,10 +134,10 @@ export function SegmentedControl<T extends string>({
                 <span
                   title={option.badge.title}
                   className={[
-                    'inline-flex items-center justify-center rounded-full px-1 min-w-[14px] text-[9px] font-semibold tabular-nums',
+                    'inline-flex items-center justify-center rounded-sm px-1 min-w-[18px] text-2xs font-medium tabular-nums border',
                     option.badge.emphasis
-                      ? 'bg-warning-bg text-warning-text border border-warning-border'
-                      : 'bg-surface-3 text-text-muted',
+                      ? 'bg-warning-dim text-warning-text border-border-light'
+                      : 'bg-surface-3 text-text-muted border-border',
                   ].join(' ')}
                 >
                   {/* The glyph, not just the colour, marks the count that needs

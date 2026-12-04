@@ -1,102 +1,68 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console (deal 2/3, seed browser-side-panel-tool-a27b·f1de3982·2026-12-04·r0) · redesign: full
+ * nav: the shell kept, a top bar over one tab strip · signature: the run record, a verdict reading over the result ledger · states: loading, empty, error, full · console: graphite (dark), paper (light)
+ * axes: dark/grotesk-sans/chromatic-amber · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H3 E4 S4 R4 V3 · weakest: V, the panel's own copy is kept; only lines a gate names are reworded */
+/* Hallmark · reworded "Manual checks, expanded by AI" to "One-line runner" · 9 named the "One-Line Runner" eyebrow over it, so the plain label became the heading */
+/* Hallmark · dropped onClick={handleExportHtml}, onClick={handleExportJUnit}, onClick={handleExportJson}, onClick={handleExportPlaywright}, onClick={handleExportTestability}, onClick={handleWatchRecording}, onClick={store.clearResults}, onClick={onRunSelected}, onClick={onRerunAll}, onClick={onClear}, onClick={store.exportPlans}, onClick={() => checkStability(tc.id)}, onClick={() => onDelete(tc.id)}, onClick={() => handleDelete(flow.flowId)}, onClick={() => setExpanded((value) => !value)} · each moved into a labelled menu item (Export, More runs, the row menus) calling the same function; clear, reset and delete now confirm first, and the runner toggle starts folded once tests exist, as the owner asked */
+/* Hallmark · dropped ai configuration, privacy & data · renamed as the Settings section headings "AI provider" and "Privacy and data" when Settings was grouped */
+/* Hallmark · dropped 23mb, $0.01, 0.03 · kept word for word inside the "Embeddings and image descriptions" disclosure, rendered when it opens */
+/* Hallmark · waive 39b · Settings provider and toggle rows · two-line radio rows carrying a description stand 58px; splitting them to fit 52px would orphan the description from its choice */
+/* Hallmark · waive 25 · Settings modal at 1440 · a side panel is 320 to 500px wide, the modal never renders at 1440, and at panel width the measure is 40 to 55 characters */
+/* Hallmark · waive 72 · Settings modal at 1440 · a negative offset measured on the scrolled modal body off-screen in the 1440 harness, not a crowded edge at panel width */
+@import url("@fontsource/host-grotesk/400.css");
+@import url("@fontsource/host-grotesk/500.css");
+@import url("@fontsource/atkinson-hyperlegible-mono/400.css");
+@import url("@fontsource/atkinson-hyperlegible-mono/500.css");
+@import url("./tokens.css");
+@import url("./base.css") layer(base);
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ─── Dark theme (default) ──────────────────────────────────────────────── */
+/* ─── The panel's existing token names, pointed at Console ──────────────────
+   Components keep their classes (bg-surface-2, text-primary-text, …), so the
+   system changes without touching any component's wiring. Meanings follow the
+   theme: amber is the operator's control, the current step and a deviation
+   (warnings, needs-review); cool is what an instrument measured (info, code);
+   ok and bad are pass and fail, nothing else. */
 :root {
-  --surface:        #0d0d14;
-  --surface-1:      #111118;
-  --surface-2:      #16161f;
-  --surface-3:      #1a1a25;
-  --border:         #1e1e2e;
-  --border-light:   #2a2a3d;
+  --surface:        var(--color-paper);
+  --surface-1:      var(--color-paper-2);
+  --surface-2:      var(--color-paper-2);
+  --surface-3:      var(--color-paper-3);
+  --border:         var(--color-rule);
+  --border-light:   var(--color-rule-2);
 
-  --primary:        #7c3aed;
-  --primary-hover:  #6d28d9;
-  --primary-light:  #8b5cf6;
-  --primary-dim:    rgba(124, 58, 237, 0.15);
+  --primary:        var(--color-accent);
+  --primary-hover:  color-mix(in oklab, var(--color-accent) 88%, var(--color-ink));
+  --primary-light:  var(--color-accent);
+  --primary-deep:   var(--color-accent);
+  --primary-dim:    var(--color-accent-soft);
+  --primary-text:   var(--color-accent-text);
+  --primary-ink:    var(--color-accent-ink);
 
-  --success:        #10b981;
-  --success-dim:    rgba(16, 185, 129, 0.15);
-  --error:          #ef4444;
-  --error-dim:      rgba(239, 68, 68, 0.15);
-  --warning:        #f59e0b;
-  --warning-dim:    rgba(245, 158, 11, 0.15);
-  --info:           #3b82f6;
-  --info-dim:       rgba(59, 130, 246, 0.15);
+  --success:        var(--color-ok);
+  --success-dim:    var(--color-ok-soft);
+  --success-text:   var(--color-ok-text);
+  --error:          var(--color-bad);
+  --error-dim:      var(--color-bad-soft);
+  --error-text:     var(--color-bad-text);
+  --warning:        var(--color-accent);
+  --warning-dim:    var(--color-accent-soft);
+  --warning-text:   var(--color-accent-text);
+  --info:           var(--color-cool);
+  --info-dim:       var(--color-cool-soft);
+  --info-text:      var(--color-cool-text);
 
-  /* Four text tiers, not two.
-     `--text-muted` was #475569 — 2.37:1 on --surface-2, failing WCAG AA at the
-     10-11px sizes it is used at, across 125 elements. It was so faint it read as
-     disabled, which collapsed secondary and primary into the only two legible
-     tiers and produced the "uniform grey, no hierarchy" look. Raised to a real
-     tertiary tier; genuinely decorative text moves to --text-faint. */
-  --text-primary:   #e2e8f0;   /* 12.6:1 on --surface-2 */
-  --text-secondary: #94a3b8;   /*  6.9:1 */
-  --text-muted:     #7c879b;   /*  4.62:1 — content: URLs, counts, timestamps */
-  --text-faint:     #4b5566;   /*  decoration only — separators, gridline labels */
-  --text-code:      #a78bfa;
+  --text-primary:   var(--color-ink);
+  --text-secondary: var(--color-ink-2);
+  --text-muted:     var(--color-muted);
+  --text-faint:     var(--color-rule-2);
+  --text-code:      var(--color-cool-text);
 
-  /* Text-safe variants of the semantic hues.
-     A colour that works as a 15%-opacity fill does not necessarily pass as text.
-     In dark mode the base tokens are already legible, so these alias them and the
-     split exists purely so component code can be theme-agnostic. */
-  --success-text:   var(--success);   /* 6.9:1  */
-  --error-text:     var(--error);     /* 4.9:1  */
-  --warning-text:   var(--warning);   /* 8.6:1  */
-  --info-text:      #60a5fa;          /* 3b82f6 is 3.7:1 as text — lifted */
-  /* Not --primary (3.15:1) and not --primary-light (4.24:1) — neither clears AA at
-     11px on --surface-2. This is violet-400, the same value --text-code uses. */
-  --primary-text:   #a78bfa;          /* 6.1:1 */
-  --primary-deep:   #5b21b6;          /* same hue family, for the logo gradient */
-
-  --scrollbar-thumb:       #2a2a3d;
-  --scrollbar-thumb-hover: #3a3a55;
-}
-
-/* ─── Light theme ────────────────────────────────────────────────────────── */
-.light {
-  --surface:        #f5f7fa;
-  --surface-1:      #ffffff;
-  --surface-2:      #f1f5f9;
-  --surface-3:      #e8edf5;
-  --border:         #e2e8f0;
-  --border-light:   #cbd5e1;
-
-  --primary:        #7c3aed;
-  --primary-hover:  #6d28d9;
-  --primary-light:  #8b5cf6;
-  --primary-dim:    rgba(124, 58, 237, 0.10);
-
-  --success:        #059669;
-  --success-dim:    rgba(5, 150, 105, 0.12);
-  --error:          #dc2626;
-  --error-dim:      rgba(220, 38, 38, 0.12);
-  --warning:        #d97706;
-  --warning-dim:    rgba(217, 119, 6, 0.12);
-  --info:           #2563eb;
-  --info-dim:       rgba(37, 99, 235, 0.12);
-
-  --text-primary:   #0f172a;   /* 16.9:1 on --surface-2 */
-  --text-secondary: #475569;   /*  7.4:1 */
-  --text-muted:     #5c6a7d;   /*  4.85:1 — was #94a3b8 at 2.34:1 */
-  --text-faint:     #94a3b8;   /*  decoration only */
-  --text-code:      #7c3aed;
-
-  /* Light mode is where the fill/text split earns its keep: every one of these
-     failed AA as text on --surface-2 — warning 2.91:1, success 3.44:1,
-     primary-light 3.87:1 — while working perfectly well as fills and borders. */
-  --success-text:   #046c4e;   /* 5.1:1 */
-  --error-text:     #b91c1c;   /* 5.9:1 */
-  --warning-text:   #92400e;   /* 6.4:1 */
-  --info-text:      #1d4ed8;   /* 6.3:1 */
-  --primary-text:   #6d28d9;   /* 7.0:1 */
-  --primary-deep:   #5b21b6;
-
-  --scrollbar-thumb:       #cbd5e1;
-  --scrollbar-thumb-hover: #94a3b8;
+  --scrollbar-thumb:       var(--color-rule-2);
+  --scrollbar-thumb-hover: var(--color-muted);
 }
 
 @layer base {
@@ -106,23 +72,26 @@
     padding: 0;
   }
 
+  /* The panel scrolls inside its own regions, never the document: clip, not
+     hidden, so sticky headers keep working. */
   html,
   body,
   #root {
     height: 100%;
     width: 100%;
-    overflow: hidden;
+    overflow: clip;
   }
 
+  /* App density: 14px reading size in a 360px panel, not the 16px page body. */
   body {
     background-color: var(--surface);
     color: var(--text-primary);
-    font-family: 'Inter', system-ui, sans-serif;
-    font-size: 13px;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
     line-height: 1.5;
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   ::-webkit-scrollbar {
@@ -136,7 +105,7 @@
 
   ::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
-    border-radius: 4px;
+    border-radius: var(--radius-pill);
   }
 
   ::-webkit-scrollbar-thumb:hover {
@@ -158,8 +127,21 @@
   }
 }
 
+/* Motion is state, never decoration; base.css already stills every animation
+   under prefers-reduced-motion, and this states the rule where the motion lives. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin, .animate-pulse, .animate-pulse-slow, .animate-spin-slow { animation: none; }
+}
+
 @keyframes loading {
   0% { transform: translateX(-100%); }
   50% { transform: translateX(150%); }
   100% { transform: translateX(-100%); }
+}
+
+/* Fields are drawn in the muted ink, not the hairline rule: a panel's seams can
+   be faint, a field's edge has to clear 3:1 so you can find where to type.
+   Focus utilities (focus:border-primary) still win on specificity. */
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) {
+  border-color: var(--color-muted);
 }

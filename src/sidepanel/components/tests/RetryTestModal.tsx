@@ -21,11 +21,11 @@ export function RetryTestModal({ testCaseName, isOpen, onClose, onSubmit }: Retr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-md bg-surface-1 border border-border rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-3/80 p-4">
+      <div className="w-full max-w-md bg-surface-1 border border-border-light rounded-lg overflow-hidden">
         <div className="flex items-center justify-between p-4 border-b border-border bg-surface-2 text-text-primary">
           <div>
-            <h3 className="text-sm font-semibold">Regenerate Test Case</h3>
+            <h3 className="text-sm font-medium">Regenerate test case</h3>
             <p className="text-xs text-text-muted mt-0.5 truncate max-w-[280px]">
               {testCaseName}
             </p>
@@ -44,7 +44,7 @@ export function RetryTestModal({ testCaseName, isOpen, onClose, onSubmit }: Retr
               If the AI got the steps wrong, provide specific feedback to fix them. What edge case was missing? Which button should it have clicked instead?
             </p>
             <label htmlFor="additional-context" className="block text-xs font-medium text-text-primary mb-1">
-              Additional Context
+              Additional context
             </label>
             <textarea
               id="additional-context"
@@ -52,7 +52,7 @@ export function RetryTestModal({ testCaseName, isOpen, onClose, onSubmit }: Retr
               value={context}
               onChange={(e) => setContext(e.target.value)}
               placeholder="e.g., 'Make sure to select the advanced options tab first before clicking submit...'"
-              className="w-full h-24 px-3 py-2 text-sm bg-surface-2 border border-border rounded-md text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary resize-none"
+              className="w-full h-24 px-3 py-2 text-sm bg-surface-2 border border-border rounded-md text-text-primary placeholder:text-text-muted focus:ring-1 focus:ring-primary focus:border-primary resize-none"
             />
           </div>
 

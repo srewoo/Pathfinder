@@ -5,6 +5,7 @@ interface ProgressBarProps {
   label?: string;
   sublabel?: string;
   variant?: 'primary' | 'success' | 'warning' | 'error';
+  /** Accepted for callers; the bar no longer pulses (motion is state, not decoration). */
   animated?: boolean;
 }
 
@@ -21,7 +22,6 @@ export function ProgressBar({
   label,
   sublabel,
   variant = 'primary',
-  animated = true,
 }: ProgressBarProps) {
   const percentage = Math.min(100, Math.max(0, Math.round((value / max) * 100)));
 
@@ -33,18 +33,23 @@ export function ProgressBar({
           {sublabel && <span className="text-xs text-text-muted ml-2 flex-shrink-0">{sublabel}</span>}
         </div>
       )}
-      <div className="h-1.5 bg-surface-3 rounded-full overflow-hidden">
+      <div
+        className="h-1.5 bg-surface-3 rounded-sm overflow-hidden"
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percentage}
+      >
+        {/* Grows by transform, never by width: the bar moves without re-laying
+            out the panel on every update. Motion is the value changing, nothing more. */}
         <div
-          className={[
-            'h-full rounded-full transition-all duration-300',
-            barColors[variant],
-            animated && percentage > 0 && percentage < 100 ? 'animate-pulse-slow' : '',
-          ].join(' ')}
-          style={{ width: `${percentage}%` }}
+          className={['h-full w-full origin-left transition-transform duration-200', barColors[variant]].join(' ')}
+          style={{ transform: `scaleX(${percentage / 100})` }}
         />
       </div>
       <div className="text-right">
-        <span className="text-2xs text-text-muted">{percentage}%</span>
+        <span className="text-2xs text-text-muted font-mono">{percentage}%</span>
       </div>
     </div>
   );

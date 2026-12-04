@@ -51,16 +51,16 @@ export function ChromeBuiltinSetup() {
   return (
     <div className="space-y-2.5 rounded-lg border border-border bg-surface-2 p-3">
       <div className="flex items-center gap-1.5">
-        <Cpu size={12} className="text-primary flex-shrink-0" />
+        <Cpu size={14} className="text-text-muted flex-shrink-0" />
         <span className="text-xs font-medium text-text-primary">Gemini Nano, on this device</span>
       </div>
 
       <p className="flex items-start gap-1.5 text-2xs text-text-muted">
-        <ShieldCheck size={11} className="text-success-text flex-shrink-0 mt-0.5" />
+        <ShieldCheck size={14} className="text-success-text flex-shrink-0 mt-0.5" />
         No API key and no cost. Page content never leaves this machine, and embeddings run locally too.
       </p>
       <p className="flex items-start gap-1.5 text-2xs text-warning-text">
-        <AlertTriangle size={11} className="flex-shrink-0 mt-0.5" />
+        <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" />
         A much smaller model than the cloud options: large pages are trimmed to fit, and generated tests need
         more review. Switch to a cloud provider for complex apps.
       </p>
@@ -78,12 +78,12 @@ export function ChromeBuiltinSetup() {
           aria-valuemax={100}
           aria-valuenow={Math.round(progress * 100)}
         >
-          <div className="h-full bg-primary transition-all" style={{ width: `${Math.round(progress * 100)}%` }} />
+          <div className="h-full w-full origin-left bg-primary transition-transform" style={{ transform: `scaleX(${progress})` }} />
         </div>
       )}
 
       {canDownload && progress === null && (
-        <Button variant="secondary" size="xs" icon={<Download size={11} />} onClick={() => void download()}>
+        <Button variant="secondary" size="xs" icon={<Download size={14} />} onClick={() => void download()}>
           Download model (needs 22 GB free disk)
         </Button>
       )}

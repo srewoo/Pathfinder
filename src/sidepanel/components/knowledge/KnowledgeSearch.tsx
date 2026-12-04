@@ -33,15 +33,15 @@ export function KnowledgeSearch() {
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Ask the indexed docs — e.g. how does checkout handle a declined card"
-          className="flex-1 min-w-0 px-2 py-1.5 text-2xs rounded-md bg-surface-2 border border-border text-text-primary placeholder:text-text-muted focus:outline-none focus:border-primary"
+          placeholder="Ask the indexed docs, e.g. how does checkout handle a declined card"
+          className="flex-1 min-w-0 h-8 px-3 text-xs rounded bg-surface-3 border border-border text-text-primary placeholder:text-text-muted focus:border-primary"
         />
         <button
           type="submit"
           disabled={isSearching || !searchQuery.trim()}
-          className="flex items-center gap-1 px-2 py-1.5 text-2xs font-medium rounded-md bg-primary text-white disabled:opacity-40"
+          className="flex items-center gap-1 h-8 px-3 text-xs font-medium rounded border border-border-light bg-surface-2 text-text-primary hover:bg-surface-3 active:bg-surface-3 transition-colors disabled:bg-surface-3 disabled:border-border-light disabled:text-text-muted disabled:cursor-not-allowed"
         >
-          <Search size={11} />
+          <Search size={14} aria-hidden="true" />
           {isSearching ? 'Searching…' : 'Search'}
         </button>
       </form>
@@ -88,13 +88,13 @@ function ResultSummary({ result }: { result: KnowledgeQueryResult }) {
       <p className="text-text-muted">
         Index: {index.vectors} chunk{index.vectors === 1 ? '' : 's'} from {index.documents} document
         {index.documents === 1 ? '' : 's'}
-        {index.newestCrawledAt && ` · last crawled ${formatDate(index.newestCrawledAt)}`}
+        {index.newestCrawledAt && `, last crawled ${formatDate(index.newestCrawledAt)}`}
       </p>
       {mixedModels && (
         <p className="flex items-start gap-1 text-warning-text">
-          <AlertTriangle size={10} className="mt-0.5 flex-shrink-0" />
+          <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
           This index mixes {index.embeddingModels.join(' and ')}. Scores from different models are
-          not comparable — re-crawl to rebuild it with one.
+          not comparable. Re-crawl to rebuild it with one.
         </p>
       )}
       {result.stalePassages > 0 && (
@@ -125,13 +125,13 @@ function PassageCard({
         className="w-full flex items-start gap-1.5 p-2 text-left"
       >
         {open ? (
-          <ChevronDown size={11} className="mt-0.5 flex-shrink-0 text-text-muted" />
+          <ChevronDown size={14} className="mt-0.5 flex-shrink-0 text-text-muted" />
         ) : (
-          <ChevronRight size={11} className="mt-0.5 flex-shrink-0 text-text-muted" />
+          <ChevronRight size={14} className="mt-0.5 flex-shrink-0 text-text-muted" />
         )}
         <span className="flex-1 min-w-0">
           <span className="flex items-baseline gap-1.5">
-            <span className="text-2xs font-semibold text-text-muted tabular-nums">
+            <span className="text-2xs font-medium text-text-muted tabular-nums">
               #{passage.rank}
             </span>
             <span className="text-xs font-medium text-text-primary truncate">{passage.title}</span>
@@ -144,11 +144,11 @@ function PassageCard({
                 similarity and BM25 after diversity re-ranking — it orders these
                 passages against each other and means nothing across queries, so
                 it must never be shown as a confidence percentage. */}
-            ranking signal {passage.rankingScore.toFixed(2)} · chunk {passage.chunkIndex + 1} of{' '}
+            ranking signal {passage.rankingScore.toFixed(2)}, chunk {passage.chunkIndex + 1} of{' '}
             {passage.totalChunks}
             {passage.stale && (
               <span className="ml-1 text-warning-text">
-                <Clock size={9} className="inline align-[-1px]" /> crawled{' '}
+                <Clock size={14} className="inline align-[-1px]" /> crawled{' '}
                 {formatDate(passage.crawledAt)}
               </span>
             )}
@@ -169,12 +169,12 @@ function PassageCard({
               rel="noreferrer"
               className="flex items-center gap-1 text-2xs text-primary-text hover:underline flex-shrink-0"
             >
-              Open source <ExternalLink size={9} />
+              Open source <ExternalLink size={14} />
             </a>
           </div>
           <p className="text-2xs text-text-muted">
             Crawled {formatDate(passage.crawledAt)}
-            {passage.embeddingModel && ` · embedded with ${passage.embeddingModel}`}
+            {passage.embeddingModel && `, embedded with ${passage.embeddingModel}`}
           </p>
         </div>
       )}
@@ -205,9 +205,9 @@ function explain(result: KnowledgeQueryResult): string {
     case 'no-match':
       return `Nothing in the ${index.documents} indexed document${
         index.documents === 1 ? '' : 's'
-      } scored above the relevance threshold — the documentation may simply not cover this.`;
+      } scored above the relevance threshold. The documentation may simply not cover this.`;
     case 'embedding-mismatch':
-      return `This query embeds to ${outcome.queryDimensions} dimensions but the index was built at ${outcome.indexDimensions}, so they cannot be compared. Rewording will not help — re-crawl with the embedding model currently set in Settings.`;
+      return `This query embeds to ${outcome.queryDimensions} dimensions but the index was built at ${outcome.indexDimensions}, so they cannot be compared. Rewording will not help: re-crawl with the embedding model currently set in Settings.`;
     case 'unavailable':
       return `Could not run the query: ${outcome.reason}`;
   }

@@ -30,13 +30,13 @@ export function ExecutionTimeline({ result }: Props) {
         onClick={() => setExpanded(!expanded)}
         className="w-full flex items-center gap-2 p-2.5 text-left hover:bg-surface-3 transition-colors"
       >
-        {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         <StatusBadge status={result.status} />
         <span className="text-xs font-medium text-text-primary flex-1 truncate">
           {result.testCaseTitle}
         </span>
         <span className="text-2xs text-text-muted flex items-center gap-1">
-          <Clock size={10} />
+          <Clock size={14} />
           {formatDuration(totalDuration)}
         </span>
       </button>
@@ -84,8 +84,8 @@ export function ExecutionTimeline({ result }: Props) {
             <span>{result.steps.filter((s) => s.status === 'failed').length} failed</span>
             <span>{result.steps.filter((s) => s.status === 'skipped').length} skipped</span>
             {result.healingAttempts.length > 0 && (
-              <span className="flex items-center gap-0.5 text-info">
-                <Wrench size={9} />
+              <span className="flex items-center gap-0.5 text-info-text">
+                <Wrench size={14} />
                 {result.healingAttempts.filter((h) => h.success).length} healed
               </span>
             )}
@@ -113,9 +113,9 @@ function TimelineStep({
     <div className={`flex gap-2 ${isLast ? '' : 'pb-1.5'}`}>
       {/* Icon */}
       <div className="flex-shrink-0 z-10 bg-surface-2">
-        {step.status === 'passed' && <CheckCircle size={18} className="text-success-text" />}
-        {step.status === 'failed' && <XCircle size={18} className="text-error-text" />}
-        {step.status === 'skipped' && <MinusCircle size={18} className="text-text-muted" />}
+        {step.status === 'passed' && <CheckCircle size={16} className="text-success-text" />}
+        {step.status === 'failed' && <XCircle size={16} className="text-error-text" />}
+        {step.status === 'skipped' && <MinusCircle size={16} className="text-text-muted" />}
       </div>
 
       {/* Content */}
@@ -134,7 +134,7 @@ function TimelineStep({
             </span>
           </div>
           <div className="flex items-center gap-2 text-2xs text-text-muted mt-0.5">
-            <span className="uppercase text-primary/70 font-medium">{step.step.action}</span>
+            <span className="font-mono text-info-text">{step.step.action}</span>
             {step.step.selector && (
               <code className="text-text-muted/60 truncate max-w-[120px]">{step.step.selector}</code>
             )}
@@ -148,7 +148,7 @@ function TimelineStep({
           title={`Re-run this test from step ${step.step.order + 1}, skipping everything before it`}
           className="flex items-center gap-0.5 flex-shrink-0 text-2xs text-text-muted hover:text-primary-text disabled:text-text-faint disabled:cursor-not-allowed transition-colors"
         >
-          <SkipForward size={9} />
+          <SkipForward size={14} />
           resume
         </button>
         </div>
@@ -162,8 +162,8 @@ function TimelineStep({
               </div>
             )}
             {step.healingAttempt && (
-              <div className="text-2xs bg-info/10 border border-info/20 rounded px-2 py-1 text-info flex items-center gap-1">
-                <Wrench size={9} />
+              <div className="text-2xs bg-info/10 border border-info/20 rounded px-2 py-1 text-info-text flex items-center gap-1">
+                <Wrench size={14} />
                 Healed via {step.healingAttempt.method}
                 {step.healingAttempt.healedSelector && (
                   <code className="ml-1">{step.healingAttempt.healedSelector}</code>
@@ -172,7 +172,7 @@ function TimelineStep({
             )}
             {step.screenshot && (
               <details className="mt-1">
-                <summary className="text-2xs text-primary cursor-pointer">Show screenshot</summary>
+                <summary className="text-2xs text-primary-text cursor-pointer">Show screenshot</summary>
                 <img
                   src={step.screenshot.startsWith('data:') ? step.screenshot : `data:image/png;base64,${step.screenshot}`}
                   alt="Step failure screenshot"
@@ -193,11 +193,11 @@ function StatusBadge({ status }: { status: string }) {
     passed: { bg: 'bg-success/15', text: 'text-success-text', label: 'PASS' },
     failed: { bg: 'bg-error/15', text: 'text-error-text', label: 'FAIL' },
     error: { bg: 'bg-warning/15', text: 'text-warning-text', label: 'ERR' },
-    running: { bg: 'bg-info/15', text: 'text-info', label: 'RUN' },
+    running: { bg: 'bg-info/15', text: 'text-info-text', label: 'RUN' },
   }[status] ?? { bg: 'bg-surface-3', text: 'text-text-muted', label: '?' };
 
   return (
-    <span className={`${config.bg} ${config.text} text-2xs font-bold px-1.5 py-0.5 rounded`}>
+    <span className={`${config.bg} ${config.text} text-2xs font-medium px-1.5 py-0.5 rounded`}>
       {config.label}
     </span>
   );

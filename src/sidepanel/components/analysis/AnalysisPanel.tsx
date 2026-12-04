@@ -142,8 +142,8 @@ export function AnalysisPanel() {
   return (
     <div className="p-4 space-y-4">
       <div className="flex items-center gap-2 mb-2">
-        <Shield size={16} className="text-primary" />
-        <h2 className="text-sm font-semibold">Analysis</h2>
+        <Shield size={16} className="text-primary-text" />
+        <h2 className="text-sm font-medium">Analysis</h2>
       </div>
 
       {/* One SegmentedControl — this strip previously had no role, no
@@ -186,7 +186,7 @@ export function AnalysisPanel() {
       {/* Precondition hint — coverage/contracts need executed-test traffic */}
       {missingPrereq && (
         <div className="flex items-start gap-2 p-2.5 bg-warning/10 border border-warning/30 rounded-lg">
-          <AlertTriangle size={12} className="text-warning-text flex-shrink-0 mt-0.5" />
+          <AlertTriangle size={14} className="text-warning-text flex-shrink-0 mt-0.5" />
           <p className="text-2xs text-warning-text leading-relaxed">
             {resultCount === 0
               ? 'This analysis uses network traffic captured while tests run. Run some tests on the Tests tab first, then come back.'
@@ -202,7 +202,7 @@ export function AnalysisPanel() {
       {/* Error state — previously this stage failed silently */}
       {(error || actionError) && (
         <div className="flex items-start gap-2 p-2.5 bg-error/10 border border-error/30 rounded-lg">
-          <AlertTriangle size={12} className="text-error-text flex-shrink-0 mt-0.5" />
+          <AlertTriangle size={14} className="text-error-text flex-shrink-0 mt-0.5" />
           <p className="text-2xs text-error-text leading-relaxed">{error ?? actionError}</p>
         </div>
       )}
@@ -213,8 +213,8 @@ export function AnalysisPanel() {
           <div className="flex flex-wrap justify-between items-center gap-1 mb-2">
             <span className="text-2xs text-text-muted">
               {new Date(currentReport.completedAt).toLocaleString()}
-              {currentReport.scope.runId ? ` · run ${currentReport.scope.runId.slice(0, 8)}` : ''}
-              {currentReport.scope.pageUrl ? ` · ${shortenForLabel(currentReport.scope.pageUrl)}` : ''}
+              {currentReport.scope.runId ? `, run ${currentReport.scope.runId.slice(0, 8)}` : ''}
+              {currentReport.scope.pageUrl ? `, ${shortenForLabel(currentReport.scope.pageUrl)}` : ''}
             </span>
           </div>
           {stale && (
@@ -227,7 +227,7 @@ export function AnalysisPanel() {
           {active === 'a11y' && (
             // Stated on the report, so it is not read as a compliance verdict.
             <p className="text-2xs text-text-muted mb-2">
-              A limited rule set read from the accessibility tree — not a full WCAG audit.
+              A limited rule set read from the accessibility tree, not a full WCAG audit.
             </p>
           )}
           <div className="bg-surface-1 border border-border rounded-lg p-3 overflow-y-auto max-h-[420px]">
@@ -318,9 +318,9 @@ function renderLine(line: string, key: number): React.ReactNode {
       </div>
     );
   }
-  if (trimmed.startsWith('### ')) return <h4 className="text-2xs font-semibold text-text-primary uppercase tracking-wide mt-2">{inline(trimmed.slice(4))}</h4>;
-  if (trimmed.startsWith('## ')) return <h3 className="text-xs font-bold text-text-primary mt-2">{inline(trimmed.slice(3))}</h3>;
-  if (trimmed.startsWith('# ')) return <h2 className="text-sm font-bold text-text-primary mt-1">{inline(trimmed.slice(2))}</h2>;
+  if (trimmed.startsWith('### ')) return <h4 className="text-2xs font-medium text-text-primary mt-2">{inline(trimmed.slice(4))}</h4>;
+  if (trimmed.startsWith('## ')) return <h3 className="text-xs font-medium text-text-primary mt-2">{inline(trimmed.slice(3))}</h3>;
+  if (trimmed.startsWith('# ')) return <h2 className="text-sm font-medium text-text-primary mt-1">{inline(trimmed.slice(2))}</h2>;
   if (/^[-*]\s/.test(trimmed)) {
     return (
       <div className="flex gap-1.5 pl-1">
@@ -354,7 +354,7 @@ function MarkdownTable({ rows, align }: { rows: string[][]; align: Align[] }) {
         <thead>
           <tr className="bg-surface-3">
             {header.map((cell, c) => (
-              <th key={c} className={`px-2 py-1.5 font-semibold text-text-primary whitespace-nowrap ${alignOf(c)}`}>
+              <th key={c} className={`px-2 py-1.5 font-medium text-text-primary whitespace-nowrap ${alignOf(c)}`}>
                 {inline(cell)}
               </th>
             ))}

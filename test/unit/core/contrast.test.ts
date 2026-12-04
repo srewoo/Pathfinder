@@ -139,3 +139,32 @@ describe('what cannot be assessed is declared, not guessed', () => {
     expect(v.assessable).toBe(false);
   });
 });
+
+describe('OKLCH colours', () => {
+  // Reference values from the CSS Color 4 conversion (oklch.com / colorjs.io).
+  it.each([
+    ['oklch(100% 0 0)', { r: 255, g: 255, b: 255 }],
+    ['oklch(0% 0 0)', { r: 0, g: 0, b: 0 }],
+    ['oklch(62.8% 0.2577 29.23)', { r: 255, g: 0, b: 0 }],
+    ['oklch(0.628 0.2577 29.23)', { r: 255, g: 0, b: 0 }],
+    ['oklch(45.2% 0.3132 264.05)', { r: 0, g: 0, b: 255 }],
+  ])('given_%s_then_it_converts_to_srgb', (input, expected) => {
+    const rgb = parseCssColor(input);
+    expect(rgb).not.toBeNull();
+    expect(Math.abs((rgb?.r ?? -99) - expected.r)).toBeLessThanOrEqual(1);
+    expect(Math.abs((rgb?.g ?? -99) - expected.g)).toBeLessThanOrEqual(1);
+    expect(Math.abs((rgb?.b ?? -99) - expected.b)).toBeLessThanOrEqual(1);
+    expect(rgb?.a).toBe(1);
+  });
+
+  it('given_an_alpha_then_it_is_kept', () => {
+    expect(parseCssColor('oklch(50% 0.1 120 / 0.5)')?.a).toBe(0.5);
+    expect(parseCssColor('oklch(50% 0.1 120 / 40%)')?.a).toBeCloseTo(0.4);
+  });
+
+  it('given_an_oklch_text_colour_then_the_audit_can_assess_it', () => {
+    const verdict = assessContrast({ color: 'oklch(19% 0.01 60)', backgroundColor: 'oklch(98% 0.006 85)', fontSizePx: 14, fontWeight: 400 });
+    expect(verdict.assessable).toBe(true);
+    if (verdict.assessable) expect(verdict.ratio).toBeGreaterThan(15);
+  });
+});

@@ -74,7 +74,7 @@ export function TestImportPanel() {
     try {
       parsed = JSON.parse(jsonText);
     } catch {
-      setValidationError('Invalid JSON — check your syntax and try again.');
+      setValidationError('Invalid JSON. Check your syntax and try again.');
       return;
     }
 
@@ -94,8 +94,8 @@ export function TestImportPanel() {
         onClick={() => setExpanded(true)}
         className="w-full flex items-center gap-2 p-2.5 bg-surface-2 border border-dashed border-border hover:border-primary/50 rounded-lg text-xs text-text-muted hover:text-text-secondary transition-colors"
       >
-        <Upload size={12} />
-        Import tests from JSON...
+        <Upload size={14} />
+        Import tests from JSON…
       </button>
     );
   }
@@ -110,8 +110,8 @@ export function TestImportPanel() {
         </div>
         <div className="w-full bg-surface-3 rounded-full h-1.5">
           <div
-            className="bg-primary h-1.5 rounded-full transition-all duration-300"
-            style={{ width: `${(importProgress.current / importProgress.total) * 100}%` }}
+            className="bg-primary h-1.5 w-full origin-left rounded-sm transition-transform duration-200"
+            style={{ transform: `scaleX(${importProgress.current / importProgress.total})` }}
           />
         </div>
         <p className="text-2xs text-text-muted truncate">
@@ -127,7 +127,7 @@ export function TestImportPanel() {
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-text-primary">Import Tests from JSON</span>
         <button onClick={reset} className="text-text-muted hover:text-text-secondary transition-colors">
-          <X size={12} />
+          <X size={14} />
         </button>
       </div>
 
@@ -145,7 +145,7 @@ export function TestImportPanel() {
           size="xs"
           onClick={() => fileInputRef.current?.click()}
         >
-          <Upload size={10} className="mr-1" />
+          <Upload size={14} className="mr-1" />
           Upload .json file
         </Button>
       </div>
@@ -165,7 +165,7 @@ export function TestImportPanel() {
       {/* Validation error */}
       {validationError && (
         <div className="flex items-start gap-1.5 p-2 bg-error/10 border border-error/20 rounded-lg">
-          <AlertCircle size={12} className="text-error-text mt-0.5 shrink-0" />
+          <AlertCircle size={14} className="text-error-text mt-0.5 shrink-0" />
           <p className="text-2xs text-error-text">{validationError}</p>
         </div>
       )}
@@ -175,8 +175,8 @@ export function TestImportPanel() {
         onClick={() => setShowSample((v) => !v)}
         className="flex items-center gap-1 text-2xs text-text-muted hover:text-text-secondary transition-colors"
       >
-        <FileText size={10} />
-        {showSample ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
+        <FileText size={14} />
+        {showSample ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         View format sample
       </button>
 
@@ -193,7 +193,7 @@ export function TestImportPanel() {
           onClick={handleImport}
           disabled={!jsonText.trim() || isImporting}
         >
-          Import & Expand
+          Import and expand
         </Button>
         <Button variant="ghost" size="xs" onClick={reset}>
           Cancel

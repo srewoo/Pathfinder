@@ -26,7 +26,7 @@ export function TestDashboard() {
 
   if (loading) {
     return (
-      <div className="p-3 text-2xs text-text-muted text-center">Loading trends...</div>
+      <div className="p-3 text-2xs text-text-muted text-center">Loading trends…</div>
     );
   }
 
@@ -43,17 +43,17 @@ export function TestDashboard() {
       {/* Overall Stats */}
       <div className="grid grid-cols-3 gap-2">
         <StatCard
-          label="Avg Pass Rate"
+          label="Average pass rate"
           value={`${trends.overall.avgPassRate}%`}
           color={trends.overall.avgPassRate >= 80 ? 'text-success-text' : trends.overall.avgPassRate >= 50 ? 'text-warning-text' : 'text-error-text'}
         />
         <StatCard
-          label="Avg Duration"
+          label="Average duration"
           value={formatDuration(trends.overall.avgDuration)}
-          color="text-info"
+          color="text-info-text"
         />
         <StatCard
-          label="Total Runs"
+          label="Total runs"
           value={String(trends.overall.totalRuns)}
           color="text-text-secondary"
         />
@@ -63,8 +63,8 @@ export function TestDashboard() {
       {trends.passRateHistory.length > 1 && (
         <div className="bg-surface-2 border border-border rounded-lg p-3">
           <div className="flex items-center gap-1.5 mb-2">
-            <Activity size={11} className="text-primary" />
-            <span className="text-xs font-medium text-text-primary">Pass Rate Trend</span>
+            <Activity size={14} className="text-primary-text" />
+            <span className="text-xs font-medium text-text-primary">Pass rate trend</span>
           </div>
           <PassRateChart data={trends.passRateHistory} />
         </div>
@@ -74,7 +74,7 @@ export function TestDashboard() {
       {trends.flakyTests.length > 0 && (
         <div className="bg-surface-2 border border-border rounded-lg p-3">
           <div className="flex items-center gap-1.5 mb-2">
-            <AlertTriangle size={11} className="text-warning-text" />
+            <AlertTriangle size={14} className="text-warning-text" />
             <span className="text-xs font-medium text-text-primary">
               Flaky Tests ({trends.flakyTests.length})
             </span>
@@ -99,8 +99,8 @@ export function TestDashboard() {
       {trends.avgDurations.length > 0 && (
         <div className="bg-surface-2 border border-border rounded-lg p-3">
           <div className="flex items-center gap-1.5 mb-2">
-            <Clock size={11} className="text-info" />
-            <span className="text-xs font-medium text-text-primary">Duration Trends</span>
+            <Clock size={14} className="text-info-text" />
+            <span className="text-xs font-medium text-text-primary">Duration trends</span>
           </div>
           <div className="flex flex-col gap-1.5">
             {trends.avgDurations.slice(0, 5).map((t) => (
@@ -108,9 +108,9 @@ export function TestDashboard() {
                 <span className="text-text-secondary truncate flex-1 mr-2">{t.title}</span>
                 <span className="flex items-center gap-1 text-text-muted whitespace-nowrap">
                   {formatDuration(t.avgDuration)}
-                  {t.trend === 'improving' && <TrendingDown size={10} className="text-success-text" />}
-                  {t.trend === 'degrading' && <TrendingUp size={10} className="text-error-text" />}
-                  {t.trend === 'stable' && <Minus size={10} className="text-text-muted" />}
+                  {t.trend === 'improving' && <TrendingDown size={14} className="text-success-text" />}
+                  {t.trend === 'degrading' && <TrendingUp size={14} className="text-error-text" />}
+                  {t.trend === 'stable' && <Minus size={14} className="text-text-muted" />}
                 </span>
               </div>
             ))}
@@ -121,7 +121,7 @@ export function TestDashboard() {
       {/* Most Failed Test */}
       {trends.overall.mostFailedTest && (
         <div className="bg-error-dim border border-error/20 rounded-lg p-3">
-          <div className="text-2xs text-error-text font-medium mb-0.5">Most Failed Test</div>
+          <div className="text-2xs text-error-text font-medium mb-0.5">Most failed test</div>
           <div className="text-xs text-text-primary">{trends.overall.mostFailedTest.title}</div>
           <div className="text-2xs text-text-muted">{trends.overall.mostFailedTest.failCount} failures</div>
         </div>
@@ -133,7 +133,7 @@ export function TestDashboard() {
 function StatCard({ label, value, color }: { label: string; value: string; color: string }) {
   return (
     <div className="bg-surface-2 border border-border rounded-lg p-2 text-center">
-      <div className={`text-base font-bold ${color}`}>{value}</div>
+      <div className={`text-base font-medium ${color}`}>{value}</div>
       <div className="text-2xs text-text-muted">{label}</div>
     </div>
   );
@@ -146,7 +146,7 @@ function PassRateChart({ data }: { data: Array<{ date: string; passRate: number;
 
   return (
     <div className="overflow-x-auto">
-      <svg viewBox={`0 0 ${Math.max(width, 100)} ${height + 16}`} className="w-full" style={{ minHeight: 56 }}>
+      <svg viewBox={`0 0 ${Math.max(width, 100)} ${height + 16}`} className="w-full" style={{ minHeight: 56 }} role="img" aria-label="Pass rate per run">
         {/* Grid lines */}
         {[0, 50, 100].map((val) => (
           <line

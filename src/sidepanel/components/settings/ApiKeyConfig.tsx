@@ -8,9 +8,9 @@ interface ApiKeyConfigProps {
 }
 
 const placeholders: Record<string, string> = {
-  openai: 'sk-proj-...',
-  anthropic: 'sk-ant-...',
-  google: 'AIza...',
+  openai: 'sk-proj-…',
+  anthropic: 'sk-ant-…',
+  google: 'AIza…',
 };
 
 const docsLinks: Record<string, string> = {
@@ -26,8 +26,8 @@ export function ApiKeyConfig({ value, onChange, provider }: ApiKeyConfigProps) {
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <label className="text-xs font-medium text-text-secondary flex items-center gap-1.5">
-          <Key size={11} />
-          API Key
+          <Key size={14} />
+          API key
         </label>
         <a
           href={docsLinks[provider] ?? '#'}
@@ -35,7 +35,7 @@ export function ApiKeyConfig({ value, onChange, provider }: ApiKeyConfigProps) {
           rel="noreferrer"
           className="text-2xs text-primary-text hover:underline"
         >
-          Get key →
+          Get a key
         </a>
       </div>
 
@@ -44,7 +44,7 @@ export function ApiKeyConfig({ value, onChange, provider }: ApiKeyConfigProps) {
           type={show ? 'text' : 'password'}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholders[provider] ?? 'Enter API key...'}
+          placeholder={placeholders[provider] ?? 'Enter API key…'}
           className={[
             'w-full h-8 bg-surface-3 border rounded-lg px-3 pr-9 text-xs',
             'text-text-primary placeholder-text-muted',
@@ -59,14 +59,14 @@ export function ApiKeyConfig({ value, onChange, provider }: ApiKeyConfigProps) {
           onClick={() => setShow(!show)}
           className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary transition-colors"
         >
-          {show ? <EyeOff size={12} /> : <Eye size={12} />}
+          {show ? <EyeOff size={14} /> : <Eye size={14} />}
         </button>
       </div>
 
       {value && (
         <p className="text-2xs text-success-text flex items-center gap-1">
           <span className="w-1 h-1 rounded-full bg-success inline-block" />
-          API key saved locally — verify it is valid on the provider dashboard
+          API key saved locally. Verify it is valid on the provider dashboard.
         </p>
       )}
 

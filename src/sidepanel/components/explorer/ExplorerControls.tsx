@@ -14,7 +14,7 @@ interface ExplorerControlsProps {
 type Scope = 'page' | 'here' | 'app';
 
 const SCOPE_OPTIONS: { id: Scope; label: string; hint: string }[] = [
-  { id: 'page', label: 'This page only', hint: 'Scan only the current tab URL and its tabs/modals — no link following.' },
+  { id: 'page', label: 'This page only', hint: 'Scan only the current tab URL and its tabs and modals, without following links.' },
   { id: 'here', label: 'From here outward', hint: 'Start at the current tab and crawl outward up to the selected depth.' },
   { id: 'app', label: 'Whole app', hint: "Start at the app's landing page and crawl outward up to the selected depth." },
 ];
@@ -99,7 +99,7 @@ export function ExplorerControls({ progress, isExploring, reexploringUrl }: Expl
             className="w-full flex items-center justify-between px-2.5 py-2 text-2xs font-medium text-text-secondary"
           >
             <span>Advanced options</span>
-            {showAdvanced ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+            {showAdvanced ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </button>
 
           {showAdvanced && (
@@ -111,7 +111,7 @@ export function ExplorerControls({ progress, isExploring, reexploringUrl }: Expl
                     Submit forms (writes to app)
                   </label>
                   <p className="text-2xs text-text-muted mt-0.5">
-                    Off by default. When on, the explorer fills and submits forms with test data — only use on a sandbox account.
+                    Off by default. When on, the explorer fills and submits forms with test data. Only use it on a sandbox account.
                   </p>
                 </div>
                 <Toggle
@@ -151,7 +151,7 @@ export function ExplorerControls({ progress, isExploring, reexploringUrl }: Expl
       {/* Current page indicator */}
       {!isExploring && currentTabUrl && (
         <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-surface-2 border border-border rounded-lg">
-          <Globe size={10} className="text-text-muted flex-shrink-0" />
+          <Globe size={14} className="text-text-muted flex-shrink-0" />
           <span className="text-2xs text-text-muted truncate">Will explore from: </span>
           <span className="text-2xs text-text-primary font-mono truncate">{startLabel}</span>
         </div>
@@ -160,8 +160,8 @@ export function ExplorerControls({ progress, isExploring, reexploringUrl }: Expl
       {/* Re-explore indicator */}
       {isExploring && reexploringUrl && (
         <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-primary-dim border border-primary/30 rounded-lg">
-          <Loader2 size={10} className="text-primary flex-shrink-0 animate-spin" />
-          <span className="text-2xs text-primary truncate">Re-exploring: </span>
+          <Loader2 size={14} className="text-primary-text flex-shrink-0 animate-spin" />
+          <span className="text-2xs text-primary-text truncate">Re-exploring: </span>
           <span className="text-2xs text-text-primary font-mono truncate">
             {(() => { try { return new URL(reexploringUrl).pathname; } catch { return reexploringUrl; } })()}
           </span>
@@ -170,12 +170,12 @@ export function ExplorerControls({ progress, isExploring, reexploringUrl }: Expl
 
       <div className="flex gap-2">
         {isExploring ? (
-          <Button variant="danger" fullWidth icon={<Square size={11} />} onClick={store.stopExploration}>
-            Stop Exploration
+          <Button variant="danger" fullWidth icon={<Square size={14} />} onClick={store.stopExploration}>
+            Stop exploration
           </Button>
         ) : (
-          <Button variant="primary" fullWidth icon={<Play size={11} />} onClick={store.startExploration}>
-            Start Exploration
+          <Button variant="primary" fullWidth icon={<Play size={14} />} onClick={store.startExploration}>
+            Start exploration
           </Button>
         )}
       </div>
@@ -191,7 +191,7 @@ export function ExplorerControls({ progress, isExploring, reexploringUrl }: Expl
             <CoverageBar coverage={progress.coverage} />
           )}
           {progress.currentPage && (
-            <p className="text-2xs text-text-muted truncate text-center">→ {progress.currentPage}</p>
+            <p className="text-2xs text-text-muted truncate text-center font-mono">Now: {progress.currentPage}</p>
           )}
         </div>
       )}
@@ -215,12 +215,12 @@ function CoverageBar({ coverage }: { coverage: ExplorationCoverage }) {
     <div className="space-y-1">
       <div className="flex items-center justify-between text-2xs">
         <span className="text-text-muted">{coverage.singlePage ? 'Page mapped' : 'Coverage'}</span>
-        <span className="font-semibold text-text-primary">{pct(coverage.coverageRatio)}</span>
+        <span className="font-medium text-text-primary">{pct(coverage.coverageRatio)}</span>
       </div>
       <div className="h-1 w-full rounded-full bg-surface-3 overflow-hidden">
         <div
-          className="h-full bg-primary transition-all"
-          style={{ width: `${Math.round(coverage.coverageRatio * 100)}%` }}
+          className="h-full w-full origin-left bg-primary transition-transform"
+          style={{ transform: `scaleX(${coverage.coverageRatio})` }}
         />
       </div>
       <div className="flex items-center justify-center gap-3 text-2xs text-text-muted">
@@ -253,9 +253,9 @@ function CoverageSummary({ coverage }: { coverage: ExplorationCoverage }) {
     <div className="p-3 bg-surface-2 border border-border rounded-lg space-y-2">
       <div className="flex items-center justify-between">
         <span className="text-2xs font-medium text-text-secondary">
-          {singlePage ? 'Last run — this page' : `Last run coverage${coverage.complete ? '' : ' (partial)'}`}
+          {singlePage ? 'Last run: this page' : `Last run coverage${coverage.complete ? '' : ' (partial)'}`}
         </span>
-        <span className="text-sm font-bold text-text-primary">{pct(coverage.coverageRatio)}</span>
+        <span className="text-sm font-medium text-text-primary">{pct(coverage.coverageRatio)}</span>
       </div>
       <div className="h-1 w-full rounded-full bg-surface-3 overflow-hidden">
         <div className="h-full bg-primary" style={{ width: `${Math.round(coverage.coverageRatio * 100)}%` }} />
@@ -274,13 +274,13 @@ function CoverageSummary({ coverage }: { coverage: ExplorationCoverage }) {
         <p className="text-2xs text-text-muted">This page was mapped fully. Switch scope to “From here outward” to explore the {coverage.untestedPaths} link{coverage.untestedPaths === 1 ? '' : 's'} it found.</p>
       )}
       {clean && singlePage && coverage.untestedPaths === 0 && (
-        <p className="text-2xs text-success-text">✓ Clean run — this page was mapped fully.</p>
+        <p className="text-2xs text-success-text">Clean run: this page was mapped fully.</p>
       )}
-      {clean && !singlePage && <p className="text-2xs text-success-text">✓ Clean run — everything discovered was mapped.</p>}
+      {clean && !singlePage && <p className="text-2xs text-success-text">Clean run: everything discovered was mapped.</p>}
       {frames && (
         <p className="text-2xs text-warning-text">
           {frames.frames} cross-origin frame{frames.frames === 1 ? '' : 's'} on {frames.pages} page
-          {frames.pages === 1 ? '' : 's'} could not be read — their contents are not covered, and
+          {frames.pages === 1 ? '' : 's'} could not be read. Their contents are not covered, and
           re-running will not reach them.
         </p>
       )}
@@ -291,7 +291,7 @@ function CoverageSummary({ coverage }: { coverage: ExplorationCoverage }) {
             onClick={() => setShowWarnings((v) => !v)}
             className="flex items-center gap-1 text-2xs font-medium text-warning-text"
           >
-            {showWarnings ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+            {showWarnings ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             {coverage.warnings.length} warning{coverage.warnings.length === 1 ? '' : 's'}
           </button>
           {showWarnings && (
@@ -310,7 +310,7 @@ function CoverageSummary({ coverage }: { coverage: ExplorationCoverage }) {
 function Stat({ value, label }: { value: number; label: string }) {
   return (
     <div>
-      <div className="text-sm font-bold text-text-primary">{value}</div>
+      <div className="text-sm font-medium text-text-primary">{value}</div>
       <div className="text-2xs text-text-muted">{label}</div>
     </div>
   );
@@ -335,7 +335,7 @@ function Toggle({ id, checked, disabled, onToggle, color }: {
     >
       <span
         className={[
-          'inline-block h-3 w-3 transform rounded-full bg-white transition-transform',
+          'inline-block h-3 w-3 transform rounded-full bg-surface-1 transition-transform',
           checked ? 'translate-x-3.5' : 'translate-x-0.5',
         ].join(' ')}
       />

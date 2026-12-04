@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { GitBranch, ChevronDown, ChevronRight, Wand2, Trash2, Loader2, CheckSquare, Square } from 'lucide-react';
+import { GitBranch, ChevronDown, ChevronRight, Wand2, Trash2, Loader2, CheckSquare, Square, MoreHorizontal } from 'lucide-react';
+import { MenuButton } from '../shared/MenuButton';
 import { getAllFlows, deleteFlow } from '../../../core/flow/flow-store';
 import { loadGraph } from '../../../core/explorer/interaction-graph';
 import { testCaseDB, testResultDB } from '../../../storage/indexed-db';
@@ -145,12 +146,12 @@ export function FlowsPanel() {
       variant={flows.length === 0 ? 'primary' : 'secondary'}
       size="xs"
       loading={isLearningFlows}
-      icon={<GitBranch size={11} />}
+      icon={<GitBranch size={14} />}
       onClick={learnFlows}
       disabled={isLearningFlows || !hasGraph}
       title={hasGraph ? 'Learn user flows from exploration + knowledge' : 'Explore the app first'}
     >
-      {isLearningFlows ? 'Learning…' : flows.length === 0 ? 'Learn Flows from Exploration' : 'Re-learn Flows'}
+      {isLearningFlows ? 'Learning…' : flows.length === 0 ? 'Learn flows from exploration' : 'Re-learn flows'}
     </Button>
   );
 
@@ -162,7 +163,7 @@ export function FlowsPanel() {
         {hasGraph ? (
           <>
             <p className="text-2xs text-text-muted mt-1 mb-3">
-              Exploration data is ready — learn flows in one click. Captures every page, form, modal, and feature tab.
+              Exploration data is ready. Learn flows in one click. Captures every page, form, modal, and feature tab.
             </p>
             {learnButton}
           </>
@@ -170,9 +171,9 @@ export function FlowsPanel() {
           <button
             type="button"
             onClick={() => goTo('explore')}
-            className="text-2xs text-primary-text hover:underline mt-1"
+            className="text-2xs text-primary-text underline decoration-border-light hover:decoration-current mt-1 py-1.5"
           >
-            Go to Explore → Start Exploration first
+            Start an exploration on the Explore tab first
           </button>
         )}
         {learnError && <p className="text-2xs text-error-text mt-3 max-w-xs">{learnError}</p>}
@@ -185,8 +186,8 @@ export function FlowsPanel() {
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-xs font-semibold text-text-primary">Learned Flows</h2>
-          <p className="text-2xs text-text-muted mt-0.5">{flows.length} flows · generate test cases from them below</p>
+          <h2 className="text-sm font-medium text-text-primary">Learned flows</h2>
+          <p className="text-2xs text-text-muted mt-0.5">{flows.length} flows. Generate test cases from them below.</p>
         </div>
         {learnButton}
       </div>
@@ -198,32 +199,33 @@ export function FlowsPanel() {
       )}
 
       {/* Bulk action bar */}
-      <div className="flex items-center gap-2 bg-surface-2 border border-border rounded-lg px-2.5 py-2 whitespace-nowrap overflow-x-auto">
+      {/* Wraps onto a second row in a narrow panel instead of overlapping. */}
+      <div className="flex flex-wrap items-center gap-2 bg-surface-2 border border-border rounded-lg px-2.5 py-2">
         <button
           onClick={toggleSelectAll}
-          className="flex items-center gap-1.5 text-2xs text-text-secondary hover:text-text-primary flex-shrink-0"
+          className="flex items-center gap-1.5 h-8 px-1 rounded text-2xs text-text-secondary hover:text-text-primary active:text-text-primary flex-shrink-0"
           disabled={isGenerating}
           title={allSelected ? 'Deselect all' : 'Select all'}
         >
           {allSelected ? (
-            <CheckSquare size={13} className="text-primary" />
+            <CheckSquare size={14} className="text-primary-text" />
           ) : someSelected ? (
-            <CheckSquare size={13} className="text-primary opacity-50" />
+            <CheckSquare size={14} className="text-primary-text opacity-50" />
           ) : (
-            <Square size={13} className="text-text-muted" />
+            <Square size={14} className="text-text-muted" />
           )}
           <span className="font-medium">
             {selectedFlowIds.size > 0 ? `${selectedFlowIds.size} selected` : 'Select all'}
           </span>
         </button>
 
-        <div className="flex-1" />
+        <div className="flex-1 min-w-0" />
 
         <Button
           variant={selectedFlowIds.size > 0 ? 'primary' : 'ghost'}
           size="xs"
           loading={progress?.mode === 'selected'}
-          icon={<Wand2 size={10} />}
+          icon={<Wand2 size={14} />}
           onClick={handleGenerateSelected}
           disabled={isGenerating || selectedFlowIds.size === 0}
           title="Generate test cases for the selected flows"
@@ -231,33 +233,33 @@ export function FlowsPanel() {
           {progress?.mode === 'selected'
             ? `Generating ${progress.done}/${progress.total}…`
             : selectedFlowIds.size > 0
-              ? `Generate Tests (${selectedFlowIds.size})`
-              : 'Generate Tests'}
+              ? `Generate tests (${selectedFlowIds.size})`
+              : 'Generate tests'}
         </Button>
 
         <Button
-          variant="primary"
+          variant={selectedFlowIds.size > 0 ? 'secondary' : 'primary'}
           size="xs"
           loading={progress?.mode === 'all'}
-          icon={<Wand2 size={10} />}
+          icon={<Wand2 size={14} />}
           onClick={handleGenerateAll}
           disabled={isGenerating}
           title="Generate test cases for all flows"
         >
           {progress?.mode === 'all'
             ? `Generating ${progress.done}/${progress.total}…`
-            : 'Generate All Tests'}
+            : 'Generate all tests'}
         </Button>
 
         <Button
           variant="danger"
           size="xs"
-          icon={<Trash2 size={10} />}
+          icon={<Trash2 size={14} />}
           onClick={selectedFlowIds.size > 0 ? handleDeleteSelected : handleDeleteAll}
           disabled={isGenerating}
           title={selectedFlowIds.size > 0 ? `Delete ${selectedFlowIds.size} selected flow${selectedFlowIds.size === 1 ? '' : 's'}` : 'Delete all flows'}
         >
-          {selectedFlowIds.size > 0 ? `Delete Flows (${selectedFlowIds.size})` : 'Delete All Flows'}
+          {selectedFlowIds.size > 0 ? `Delete flows (${selectedFlowIds.size})` : 'Delete all flows'}
         </Button>
       </div>
 
@@ -279,61 +281,74 @@ export function FlowsPanel() {
                 {/* Checkbox */}
                 <button
                   onClick={() => toggleSelect(flow.flowId)}
-                  className="flex-shrink-0 text-text-muted hover:text-primary"
+                  className="flex-shrink-0 grid place-items-center w-8 h-8 -my-1.5 -ml-1.5 rounded text-text-muted hover:text-primary-text hover:bg-surface-3 active:bg-surface-3"
                   disabled={isGenerating}
                   title={isSelected ? 'Deselect' : 'Select'}
                 >
                   {isSelected ? (
-                    <CheckSquare size={12} className="text-primary" />
+                    <CheckSquare size={14} className="text-primary-text" />
                   ) : (
-                    <Square size={12} />
+                    <Square size={14} />
                   )}
                 </button>
 
                 <button
                   onClick={() => toggle(flow.flowId)}
-                  className="flex-1 flex items-center gap-2 min-w-0 text-left"
+                  className="flex-1 flex items-center gap-2 min-w-0 min-h-8 text-left"
                 >
                   {isExpanded ? (
-                    <ChevronDown size={11} className="text-text-muted flex-shrink-0" />
+                    <ChevronDown size={14} className="text-text-muted flex-shrink-0" />
                   ) : (
-                    <ChevronRight size={11} className="text-text-muted flex-shrink-0" />
+                    <ChevronRight size={14} className="text-text-muted flex-shrink-0" />
                   )}
-                  <GitBranch size={11} className="text-primary-text flex-shrink-0" />
+                  <GitBranch size={14} className="text-text-muted flex-shrink-0" aria-hidden="true" />
+                  {/* Name on its own line; source, staleness and size beneath it. */}
                   <div className="flex-1 min-w-0">
-                    <span className="text-xs font-medium text-text-primary">{flow.name}</span>
-                    <Badge variant="neutral" className="ml-2">{flow.source}</Badge>
+                    <span className="block text-xs font-medium text-text-primary line-clamp-2">{flow.name}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1">
+                    <Badge variant="neutral">{flow.source}</Badge>
                     {/* Set by the reconciler when a re-learn no longer produces
                         this flow's signature — the feature it covered looks
                         gone. It was recorded and never shown, so a flow that
                         had silently stopped matching the app read as current. */}
                     {flow.stale && (
-                      <Badge variant="warning" className="ml-1">
+                      <Badge variant="warning">
                         not seen since {flow.staleSince ? new Date(flow.staleSince).toLocaleDateString() : 're-learn'}
                       </Badge>
                     )}
+                    <span className="text-2xs text-text-muted"><span className="font-mono">{flow.steps.length}</span> steps</span>
+                    </span>
                   </div>
-                  <span className="text-2xs text-text-muted flex-shrink-0">
-                    {flow.steps.length} steps
-                  </span>
                 </button>
 
                 <div className="flex items-center gap-1">
+                  {/* The row's one action, labelled; delete lives in the named menu. */}
                   <Button
                     variant="ghost"
                     size="xs"
-                    icon={isThisGenerating ? <Loader2 size={10} className="animate-spin" /> : <Wand2 size={10} />}
+                    icon={isThisGenerating ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />}
                     onClick={() => handleGenerate(flow.flowId)}
                     disabled={isGenerating}
                     title="Generate tests for this flow"
-                  />
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    icon={<Trash2 size={10} />}
-                    onClick={() => handleDelete(flow.flowId)}
-                    disabled={isGenerating}
-                    title="Delete flow"
+                  >
+                    Generate
+                  </Button>
+                  <MenuButton
+                    label={`More actions for ${flow.name}`}
+                    icon={MoreHorizontal}
+                    iconOnly
+                    items={[
+                      {
+                        id: 'delete',
+                        label: 'Delete flow',
+                        icon: Trash2,
+                        tone: 'danger',
+                        onSelect: () => {
+                          if (confirm(`Delete the flow "${flow.name}"? Tests generated from it are kept.`)) void handleDelete(flow.flowId);
+                        },
+                        disabled: isGenerating,
+                      },
+                    ]}
                   />
                 </div>
               </div>
@@ -375,7 +390,7 @@ export function FlowsPanel() {
                         </span>
                         <span className="font-mono text-text-secondary">{step.action}</span>
                         {step.target && (
-                          <span className="text-text-muted">→ {step.target}</span>
+                          <span className="text-text-muted">on {step.target}</span>
                         )}
                         <span className="flex-1 text-text-muted">{step.description}</span>
                       </div>
