@@ -1,3 +1,4 @@
+import type { FrameworkGlobals } from '../content/spa-routes';
 import type {
   AIProvider,
   InteractiveElement,
@@ -53,7 +54,7 @@ export type ContentScriptMessage =
   | { type: 'START_RECORDING' }
   | { type: 'STOP_RECORDING' }
   | { type: 'GET_RECORDED_ACTIONS' }
-  | { type: 'DETECT_SPA_ROUTES' };
+  | { type: 'DETECT_SPA_ROUTES'; payload?: { pageGlobals?: FrameworkGlobals | null } };
 
 // ─── Content Script → Background messages ───────────────────────────────────
 

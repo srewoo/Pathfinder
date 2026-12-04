@@ -54,6 +54,7 @@ import { installCrawlExecutors } from './crawl-job-executor';
 import '../drivers/step-runner';
 import '../drivers/cdp-cookies';
 import '../drivers/cdp-safety';
+import '../drivers/framework-globals-reader';
 
 const log = createLogger('service-worker');
 

@@ -5,6 +5,7 @@ import { compressDOM, serializeCompressedDOM } from '../utils/dom-compress';
 import { waitForDOMIdle, installNetworkTracker } from './dom-observer';
 import type { ContentScriptMessage, ContentScriptResponse } from '../messaging/messages';
 import type { PageSnapshot } from '../storage/schemas';
+import { detectSPARoutes } from './spa-routes';
 
 // The script can now arrive twice in one page — once from the registration for
 // granted origins, once from an on-demand injection that raced it. The isolated
@@ -917,7 +918,9 @@ async function handleMessage(message: ContentScriptMessage): Promise<unknown> {
     }
 
     case 'DETECT_SPA_ROUTES': {
-      const spaResult = detectSPARoutes();
+      // Framework globals arrive from the worker, read in the MAIN world; this
+      // script no longer injects anything into the page to get them.
+      const spaResult = detectSPARoutes(document, message.payload?.pageGlobals ?? null);
       return { type: 'SPA_ROUTES', payload: spaResult };
     }
 
@@ -950,97 +953,6 @@ async function handleMessage(message: ContentScriptMessage): Promise<unknown> {
     default:
       return { success: false, error: 'Unknown message type' };
   }
-}
-
-/**
- * Snapshot SPA-framework globals from the PAGE's main world.
- *
- * The content script runs in an ISOLATED world, so `window.__NEXT_DATA__`,
- * `__BUILD_MANIFEST`, and `__NUXT__` are always undefined here — reading them
- * directly (as this code used to) is dead. We briefly inject a script into the
- * page world to copy them onto a DOM attribute we can then read back. Inline
- * `<script>` executes synchronously on append, so the value is available
- * immediately. Best-effort: a strict page CSP blocks the injected script, in
- * which case we return null and the caller falls back to DOM-derived links.
- */
-function readPageFrameworkGlobals(): { nextPage?: string; nextRoutes?: string[]; nuxtPath?: string } | null {
-  const ATTR = 'data-pf-spa-globals';
-  try {
-    const script = document.createElement('script');
-    script.textContent = `(() => { try {
-      const out = {};
-      const nd = window.__NEXT_DATA__; if (nd && nd.page) out.nextPage = nd.page;
-      const bm = window.__BUILD_MANIFEST; if (bm) out.nextRoutes = Object.keys(bm);
-      const nx = window.__NUXT__;
-      if (nx && nx.state && nx.state.route && nx.state.route.path) out.nuxtPath = nx.state.route.path;
-      document.documentElement.setAttribute(${JSON.stringify(ATTR)}, JSON.stringify(out));
-    } catch (e) {} })();`;
-    (document.head || document.documentElement).appendChild(script);
-    script.remove();
-    const raw = document.documentElement.getAttribute(ATTR);
-    document.documentElement.removeAttribute(ATTR);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Detect SPA framework routes from page globals and navigation DOM.
- * Reads Next.js, Nuxt/__NUXT__, and Vue Router data; falls back to href links.
- */
-function detectSPARoutes(): { framework: string; routes: string[] } {
-  const routes = new Set<string>();
-  let framework = 'unknown';
-
-  // Next.js / Nuxt globals live in the page's main world — snapshot them across
-  // the isolated-world boundary (returns null under a strict CSP).
-  const pageGlobals = readPageFrameworkGlobals();
-  try {
-    if (pageGlobals?.nextPage) {
-      routes.add(pageGlobals.nextPage);
-      framework = 'next.js';
-    }
-    if (pageGlobals?.nextRoutes) {
-      framework = 'next.js';
-      pageGlobals.nextRoutes.forEach((route) => {
-        if (route && route !== '/_buildManifest' && route !== '/_ssgManifest') {
-          routes.add(route);
-        }
-      });
-    }
-    if (pageGlobals?.nuxtPath) {
-      routes.add(pageGlobals.nuxtPath);
-      if (framework === 'unknown') framework = 'nuxt';
-    }
-  } catch { /* skip */ }
-
-  // Navigation DOM: links inside nav, role=navigation, role=menubar
-  try {
-    const navSelectors = ['nav a[href]', '[role="navigation"] a[href]', '[role="menubar"] a[href]'];
-    for (const sel of navSelectors) {
-      document.querySelectorAll(sel).forEach((el) => {
-        const href = (el as HTMLAnchorElement).getAttribute('href');
-        if (href && href.startsWith('/') && !href.startsWith('//')) {
-          routes.add(href.split('?')[0].split('#')[0]);
-        }
-      });
-    }
-    if (routes.size > 0 && framework === 'unknown') framework = 'dom-nav';
-  } catch { /* skip */ }
-
-  // All same-origin <a href> paths
-  try {
-    document.querySelectorAll('a[href]').forEach((el) => {
-      const href = (el as HTMLAnchorElement).getAttribute('href');
-      if (href && href.startsWith('/') && !href.startsWith('//')) {
-        routes.add(href.split('?')[0].split('#')[0]);
-      }
-    });
-    if (routes.size > 0 && framework === 'unknown') framework = 'href-links';
-  } catch { /* skip */ }
-
-  return { framework, routes: [...routes].slice(0, 300) };
 }
 
 /**

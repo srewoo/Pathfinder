@@ -11,6 +11,7 @@
  */
 
 import { sendToContentScript } from '../../messaging/messenger';
+import { readFrameworkGlobals } from './framework-globals';
 import { createLogger } from '../../utils/logger';
 
 const log = createLogger('spa-detector');
@@ -21,9 +22,12 @@ const log = createLogger('spa-detector');
  */
 export async function detectSPARoutes(tabId: number, origin: string): Promise<string[]> {
   try {
+    // Read in the page's MAIN world here, not by injecting a script from the
+    // content script: a strict page CSP blocks inline scripts, not this.
+    const pageGlobals = await readFrameworkGlobals(tabId);
     const response = await sendToContentScript<{
       payload: { framework: string; routes: string[] };
-    }>(tabId, { type: 'DETECT_SPA_ROUTES' });
+    }>(tabId, { type: 'DETECT_SPA_ROUTES', payload: { pageGlobals } });
 
     const result = response?.payload;
     if (!result || result.routes.length === 0) return [];
