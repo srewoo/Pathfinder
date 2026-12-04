@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { TOUR_STEPS } from '../components/onboarding/OnboardingTour';
 
 /**
  * First-run guided tour state. The "done" flag is persisted to localStorage so
@@ -6,8 +7,8 @@ import { create } from 'zustand';
  */
 const STORAGE_KEY = 'pathfinder.onboarding.v1';
 
-/** Total number of steps in the tour (keep in sync with TOUR_STEPS). */
-export const TOUR_STEP_COUNT = 7;
+/** Total number of steps in the tour — derived, so hiding a tab cannot desync it. */
+export const TOUR_STEP_COUNT = TOUR_STEPS.length;
 
 function markDone(): void {
   try { localStorage.setItem(STORAGE_KEY, '1'); } catch { /* storage unavailable */ }

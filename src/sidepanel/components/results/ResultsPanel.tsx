@@ -1,11 +1,12 @@
 import React from 'react';
-import { Download, Trash2, BarChart2, FileText, Terminal, Activity, Film, Shield, ArrowRight, Accessibility, PlayCircle, Code2, Upload } from 'lucide-react';
+import { Download, Trash2, BarChart2, FileText, Terminal, Activity, Film, Shield, ArrowRight, Accessibility, PlayCircle, Code2 } from 'lucide-react';
 import { TestReport } from './TestReport';
 import { TestDashboard } from './TestDashboard';
 import { ExecutionTimeline } from './ExecutionTimeline';
 import { Button } from '../shared/Button';
 import { useTestStore } from '../../stores/test-store';
 import { useNavigationStore } from '../../stores/navigation-store';
+import { isTabEnabled } from '../../config/feature-flags';
 import { generateHtmlReport } from '../../../utils/html-reporter';
 import { toJUnitXml } from '../../../core/report/junit-export';
 import { summarizeVerdicts } from '../../../core/report/result-adapter';
@@ -21,15 +22,12 @@ import {
   buildPlaywrightExport,
   exportInputsFromResults,
 } from '../../../core/export/playwright-export';
-import { caseIdFromTestCaseId } from '../../../core/integrations/testrail-sync';
-import { useSettingsStore } from '../../stores/settings-store';
 
 type ViewMode = 'results' | 'timeline' | 'dashboard';
 
 export function ResultsPanel() {
   const store = useTestStore();
   const goTo = useNavigationStore((s) => s.setActiveTab);
-  const settings = useSettingsStore();
   const [viewMode, setViewMode] = React.useState<ViewMode>('results');
   /**
    * Steps and assertions the Playwright exporter could not represent.
@@ -86,9 +84,6 @@ export function ResultsPanel() {
    * Not embedded in the HTML report either: frames are base64 PNGs, and inlining
    * them would add megabytes to every export whether or not anyone watches.
    */
-  /** Results that came from a TestRail import, and so can be pushed back. */
-  const hasTestRailCases = results.some((r) => caseIdFromTestCaseId(r.testCaseId) !== undefined);
-  const lastRunId = settings.testrail?.lastRunId;
 
   const recorded = results.filter((r) => (r.screencastFrames?.length ?? 0) > 0);
   const handleWatchRecording = () => {
@@ -125,20 +120,6 @@ export function ResultsPanel() {
     );
     downloadBlob(source, `pathfinder-tests-${Date.now()}.spec.ts`, 'text/plain');
     setExportNotice(dropped);
-  };
-
-  /**
-   * Push these results back to a TestRail run.
-   *
-   * Only offered when at least one result maps to a TestRail case — a button
-   * that can only report "nothing was mapped" is noise.
-   */
-  const handlePushToTestRail = async () => {
-    const runId = Number(
-      window.prompt('TestRail run id to push these results to:', String(lastRunId ?? '')) ?? ''
-    );
-    if (!Number.isFinite(runId) || runId <= 0) return;
-    await store.pushResultsToTestRail(runId);
   };
 
   const handleExportTestability = () => {
@@ -204,15 +185,6 @@ export function ResultsPanel() {
             onClick={handleExportJson}
             title="Export JSON report"
           />
-          {hasTestRailCases && (
-            <Button
-              variant="ghost"
-              size="xs"
-              icon={<Upload size={11} />}
-              onClick={handlePushToTestRail}
-              title="Push these results to TestRail (status, timing and failure screenshots)"
-            />
-          )}
           <Button
             variant="ghost"
             size="xs"
@@ -270,37 +242,6 @@ export function ResultsPanel() {
         </div>
       )}
 
-      {/* Outcome of the last TestRail import or push. Partial pushes list every
-          case that did not land — a silent partial sync is the worst outcome. */}
-      {store.testRailStatus && (
-        <div className="p-2.5 bg-surface-2 border border-border rounded-lg">
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-2xs text-text-primary">{store.testRailStatus.message}</p>
-            <button
-              type="button"
-              onClick={() => useTestStore.setState({ testRailStatus: null })}
-              className="text-2xs text-text-muted hover:text-text-primary flex-shrink-0"
-            >
-              Dismiss
-            </button>
-          </div>
-          {store.testRailStatus.failures.length > 0 && (
-            <ul className="mt-1.5 space-y-0.5">
-              {store.testRailStatus.failures.slice(0, 8).map((f, i) => (
-                <li key={i} className="text-2xs text-error-text">
-                  • {f}
-                </li>
-              ))}
-              {store.testRailStatus.failures.length > 8 && (
-                <li className="text-2xs text-text-muted">
-                  … and {store.testRailStatus.failures.length - 8} more
-                </li>
-              )}
-            </ul>
-          )}
-        </div>
-      )}
-
       {/* Summary stats */}
       <div className="grid grid-cols-4 gap-2 p-3 bg-surface-2 border border-border rounded-lg">
         <div className="text-center">
@@ -327,6 +268,7 @@ export function ResultsPanel() {
       </div>
 
       {/* Hand-off to the final stage — coverage/contract analysis of this run */}
+      {isTabEnabled('analysis') && (
       <button
         type="button"
         onClick={() => goTo('analysis')}
@@ -340,6 +282,7 @@ export function ResultsPanel() {
           Analysis <ArrowRight size={11} />
         </span>
       </button>
+      )}
 
       {/* One SegmentedControl: this was a tab strip with no role, no aria-selected
           and no keyboard navigation. */}

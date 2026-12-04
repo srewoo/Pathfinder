@@ -1,6 +1,6 @@
 import { Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Tab } from '../layout/TabNav';
-import { TOUR_STEP_COUNT } from '../../stores/onboarding-store';
+import { isTabEnabled } from '../../config/feature-flags';
 
 export interface TourStep {
   title: string;
@@ -9,8 +9,8 @@ export interface TourStep {
   tab?: Tab;
 }
 
-/** The 6-step first-run tour. Keep length in sync with TOUR_STEP_COUNT. */
-export const TOUR_STEPS: readonly TourStep[] = [
+/** Every tour step, including those for tabs hidden behind a feature flag. */
+const ALL_TOUR_STEPS: readonly TourStep[] = [
   {
     title: 'Welcome to Pathfinder',
     body: 'Your AI QA engineer in the browser. It explores your app, learns its flows, then generates and runs end-to-end tests. This quick tour walks through each tab in order.',
@@ -46,6 +46,13 @@ export const TOUR_STEPS: readonly TourStep[] = [
     tab: 'analysis',
   },
 ];
+
+/** The first-run tour: only steps whose tab is reachable in this build. */
+export const TOUR_STEPS: readonly TourStep[] = ALL_TOUR_STEPS.filter(
+  (tourStep) => !tourStep.tab || isTabEnabled(tourStep.tab)
+);
+
+const TOUR_STEP_COUNT = TOUR_STEPS.length;
 
 interface OnboardingTourProps {
   step: number;

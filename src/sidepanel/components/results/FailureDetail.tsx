@@ -137,6 +137,13 @@ export function FailureDetail({ result }: FailureDetailProps) {
         </div>
       )}
 
+      {!result.screenshot && result.mediaPrunedAt && (
+        <p className="flex items-center gap-1.5 text-2xs text-text-muted">
+          <Camera size={11} />
+          Screenshot removed by the storage cap on {new Date(result.mediaPrunedAt).toLocaleDateString()} (Settings → Privacy &amp; Data).
+        </p>
+      )}
+
       {result.domSnapshot && (
         <div>
           <button

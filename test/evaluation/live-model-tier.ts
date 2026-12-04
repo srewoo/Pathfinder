@@ -21,6 +21,8 @@
  * all.
  */
 import { FIXTURE_VERSION, TIER_CAVEATS } from './harness';
+import { formatResults } from './live-model-report';
+import type { LiveModelResults } from './live-model-scoring';
 
 export interface LiveModelProvenance {
   /** Exact model identifier, e.g. `claude-sonnet-5`. Never a family name. */
@@ -54,12 +56,20 @@ export interface LiveModelReport {
   caveat: string;
   provenance: LiveModelProvenance;
   generatedAt: string;
+  /**
+   * Absent until the runner has actually executed samples. A report without
+   * results is a plan, and renders as one — it must not read as a measurement.
+   */
+  results?: LiveModelResults;
 }
 
 export interface LiveModelCredentials {
   apiKey?: string;
   model?: string;
   temperature?: number;
+  /** Provider and output cap move the result too, so they join the provenance. */
+  provider?: string;
+  maxTokens?: number;
   promptVersions?: Record<string, string>;
   sampleSize?: number;
 }
@@ -71,7 +81,8 @@ export interface LiveModelCredentials {
  * acceptance criteria for this work ask for exactly this.
  */
 export const LIVE_MODEL_SETUP =
-  'Set PATHFINDER_EVAL_API_KEY and PATHFINDER_EVAL_MODEL in the environment, then ' +
+  'Set PATHFINDER_EVAL_API_KEY and PATHFINDER_EVAL_MODEL in the environment ' +
+  '(optionally PATHFINDER_EVAL_PROVIDER, _TEMPERATURE, _SAMPLES, _MAX_USD), then ' +
   're-run `npm run evaluate:model`. The key is used only against the configured ' +
   'provider; fixtures stay on 127.0.0.1 and no application data leaves the machine.';
 
@@ -117,7 +128,11 @@ export function planLiveModelRun(
     generatedAt: new Date().toISOString(),
     provenance: {
       model: credentials.model,
-      settings: { temperature: credentials.temperature },
+      settings: {
+        temperature: credentials.temperature,
+        ...(credentials.provider !== undefined && { provider: credentials.provider }),
+        ...(credentials.maxTokens !== undefined && { maxTokens: credentials.maxTokens }),
+      },
       promptVersions,
       fixtureVersion: FIXTURE_VERSION,
       sampleSize,
@@ -140,13 +155,20 @@ export function formatLiveModel(result: LiveModelReport | LiveModelSkipped): str
   }
 
   const p = result.provenance;
+  const extras = Object.entries(p.settings)
+    .filter(([k]) => k !== 'temperature')
+    .map(([k, v]) => ` · ${k} ${String(v)}`)
+    .join('');
   return [
     '# Pathfinder evaluation — live-model',
     '',
-    `Model ${p.model} · temperature ${p.settings.temperature} · ${p.sampleSize} sample(s) per scenario`,
+    `Model ${p.model} · temperature ${p.settings.temperature}${extras} · ${p.sampleSize} sample(s) per scenario`,
     `Prompts ${Object.entries(p.promptVersions).map(([k, v]) => `${k}@${v}`).join(', ')}`,
     `Fixtures ${p.fixtureVersion} · ${result.generatedAt}`,
     '',
     `**Tier caveat:** ${result.caveat}`,
+    ...(result.results
+      ? formatResults(result.results)
+      : ['', 'No samples were executed — this is a plan, not a measurement.']),
   ].join('\n');
 }

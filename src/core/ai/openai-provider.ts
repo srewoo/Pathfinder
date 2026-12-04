@@ -1,6 +1,7 @@
 import type { AIClientInterface, Message, ChatOptions, MessageContent } from './ai-client';
 import { recordChatUsage, recordEmbeddingUsage } from './token-tracker';
 import { createLogger } from '../../utils/logger';
+import { resolveBaseUrl } from './base-url';
 
 const log = createLogger('openai');
 
@@ -15,7 +16,7 @@ function isReasoningModel(model: string): boolean {
 }
 
 export class OpenAIProvider implements AIClientInterface {
-  private readonly baseUrl = 'https://api.openai.com/v1';
+  private readonly baseUrl: string;
   /** Tracks whether this model needs max_tokens (legacy) vs max_completion_tokens (new). */
   private useMaxCompletionTokens = true;
   /** Whether to send reasoning_effort (stripped if the model rejects it). */
@@ -30,8 +31,16 @@ export class OpenAIProvider implements AIClientInterface {
   constructor(
     private readonly apiKey: string,
     private readonly model: string,
-    private readonly embeddingModel: string
-  ) {}
+    private readonly embeddingModel: string,
+    baseUrl?: string
+  ) {
+    this.baseUrl = resolveBaseUrl(baseUrl, 'https://api.openai.com/v1');
+  }
+
+  /** A gateway may inject the key itself, so an empty key sends no header. */
+  private authHeaders(): Record<string, string> {
+    return this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {};
+  }
 
   async chat(messages: Message[], options: ChatOptions = {}): Promise<string> {
     const { temperature = 0.3, maxTokens = 4096, jsonMode = false, timeoutMs = 60_000 } = options;
@@ -161,7 +170,7 @@ export class OpenAIProvider implements AIClientInterface {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.apiKey}`,
+        ...this.authHeaders(),
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
@@ -179,7 +188,7 @@ export class OpenAIProvider implements AIClientInterface {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.apiKey}`,
+          ...this.authHeaders(),
         },
         body: JSON.stringify({
           model: this.embeddingModel,

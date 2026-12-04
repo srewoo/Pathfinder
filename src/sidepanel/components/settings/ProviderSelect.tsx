@@ -9,6 +9,11 @@ const providers: { id: AIProvider; name: string; description: string }[] = [
   { id: 'openai', name: 'OpenAI', description: 'GPT-5 series, text-embedding-3-small' },
   { id: 'anthropic', name: 'Anthropic', description: 'Claude Sonnet 4.6 / Opus 4.7' },
   { id: 'google', name: 'Google AI', description: 'Gemini 3 Pro, text-embedding-004' },
+  {
+    id: 'chrome-builtin',
+    name: 'Chrome built-in (on-device)',
+    description: 'Gemini Nano — free, offline, private; smaller model',
+  },
 ];
 
 export function ProviderSelect({ value, onChange }: ProviderSelectProps) {

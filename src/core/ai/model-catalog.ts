@@ -11,6 +11,8 @@
  * `fetch` is injected so every branch is testable without a network or a key.
  */
 import type { AIProvider } from '../../storage/schemas';
+import { resolveBaseUrl } from './base-url';
+import { BUILTIN_MODEL_ID, checkBuiltinStatus } from './chrome-builtin-api';
 
 export interface ModelOption {
   id: string;
@@ -92,6 +94,7 @@ async function failure(response: Response, provider: AIProvider): Promise<string
 function label(provider: AIProvider): string {
   if (provider === 'openai') return 'OpenAI';
   if (provider === 'anthropic') return 'Anthropic';
+  if (provider === 'chrome-builtin') return 'Chrome built-in AI';
   return 'Google AI';
 }
 
@@ -166,19 +169,33 @@ interface Endpoint {
   parse: (payload: unknown) => ModelOption[];
 }
 
-function endpointFor(provider: AIProvider, apiKey: string): Endpoint {
+/** Public API roots; a gateway override replaces these, path included. */
+const DEFAULT_ROOTS: Record<Exclude<AIProvider, 'chrome-builtin'>, string> = {
+  openai: 'https://api.openai.com/v1',
+  anthropic: 'https://api.anthropic.com/v1',
+  google: 'https://generativelanguage.googleapis.com/v1beta',
+};
+
+/** Auth header only when there is a key — a gateway may supply it instead. */
+function keyHeader(name: string, apiKey: string): Record<string, string> {
+  return apiKey ? { [name]: apiKey } : {};
+}
+
+function endpointFor(provider: AIProvider, apiKey: string, baseUrl?: string): Endpoint {
+  if (provider === 'chrome-builtin') throw new Error('The on-device model has no HTTP endpoint.');
+  const root = resolveBaseUrl(baseUrl, DEFAULT_ROOTS[provider]);
   switch (provider) {
     case 'openai':
       return {
-        url: 'https://api.openai.com/v1/models',
-        headers: { Authorization: `Bearer ${apiKey}` },
+        url: `${root}/models`,
+        headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
         parse: parseOpenAI,
       };
     case 'anthropic':
       return {
-        url: 'https://api.anthropic.com/v1/models?limit=100',
+        url: `${root}/models?limit=100`,
         headers: {
-          'x-api-key': apiKey,
+          ...keyHeader('x-api-key', apiKey),
           'anthropic-version': '2023-06-01',
           // Required for any non-server origin, which includes an extension.
           'anthropic-dangerous-direct-browser-access': 'true',
@@ -189,13 +206,23 @@ function endpointFor(provider: AIProvider, apiKey: string): Endpoint {
       return {
         // Key in a header, not the query string: a URL carrying the key ends up
         // in error text and network logs.
-        url: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',
-        headers: { 'x-goog-api-key': apiKey },
+        url: `${root}/models?pageSize=200`,
+        headers: keyHeader('x-goog-api-key', apiKey),
         parse: parseGoogle,
       };
     default:
       throw new Error(`Unsupported AI provider: ${String(provider)}`);
   }
+}
+
+/** The on-device model as a one-entry catalogue, or the reason it cannot run. */
+async function listBuiltinModel(): Promise<CatalogResult> {
+  const status = await checkBuiltinStatus();
+  if (status.availability === 'unavailable') return { ok: false, error: status.message };
+  return {
+    ok: true,
+    models: [{ id: BUILTIN_MODEL_ID, label: 'Gemini Nano (on-device)', kind: 'chat' }],
+  };
 }
 
 /**
@@ -207,15 +234,18 @@ function endpointFor(provider: AIProvider, apiKey: string): Endpoint {
 export async function listModels(
   provider: AIProvider,
   apiKey: string,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  baseUrl?: string
 ): Promise<CatalogResult> {
-  if (!apiKey.trim()) {
-    return { ok: false, error: 'Enter an API key first.' };
+  // On-device: one model, and "listing" means checking it can run here.
+  if (provider === 'chrome-builtin') return listBuiltinModel();
+  if (!apiKey.trim() && !baseUrl?.trim()) {
+    return { ok: false, error: 'Enter an API key (or a custom endpoint) first.' };
   }
 
   let endpoint: Endpoint;
   try {
-    endpoint = endpointFor(provider, apiKey.trim());
+    endpoint = endpointFor(provider, apiKey.trim(), baseUrl);
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }

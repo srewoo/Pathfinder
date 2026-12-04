@@ -72,11 +72,20 @@ export function ModelSelect({ label, value, onChange, options, placeholder, hint
 interface TestKeyButtonProps {
   status: KeyTestStatus;
   onTest: () => void;
+  /** Button text; the on-device provider checks the device, not a key. */
+  label?: string;
+  busyLabel?: string;
   disabled: boolean;
 }
 
 /** Verify the key and load its model catalogue in one action. */
-export function TestKeyButton({ status, onTest, disabled }: TestKeyButtonProps) {
+export function TestKeyButton({
+  status,
+  onTest,
+  disabled,
+  label = 'Test key & load models',
+  busyLabel = 'Testing key…',
+}: TestKeyButtonProps) {
   const testing = status.state === 'testing';
 
   return (
@@ -97,7 +106,7 @@ export function TestKeyButton({ status, onTest, disabled }: TestKeyButtonProps) 
         ) : (
           <RefreshCw size={11} />
         )}
-        {testing ? 'Testing key…' : 'Test key & load models'}
+        {testing ? busyLabel : label}
       </button>
 
       {status.state === 'ok' && status.message && (

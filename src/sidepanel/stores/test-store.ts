@@ -5,14 +5,6 @@ import { testCaseDB, testResultDB } from '../../storage/indexed-db';
 import { getAllFlows } from '../../core/flow/flow-store';
 import { createUserTestCase } from '../../core/test-gen/test-generator';
 import { parseDataSet } from '../../core/test-gen/dataset';
-import { settingsStorage } from '../../storage/chrome-storage';
-import { createTestRailClient } from '../../core/integrations/testrail-client';
-import {
-  caseIdFromTestCaseId,
-  importRunAsTestCases,
-  pushResultsToTestRail,
-  testRailConfigFrom,
-} from '../../core/integrations/testrail-sync';
 import { createLogger } from '../../utils/logger';
 
 const log = createLogger('test-store');
@@ -60,8 +52,6 @@ interface TestState {
   datasetErrors: Record<string, string[] | undefined>;
   /** Latest stability-gate verdict per test case, for display. */
   stabilitySummaries: Record<string, string | undefined>;
-  /** Outcome of the last TestRail import or push, for display. */
-  testRailStatus: { message: string; failures: string[] } | null;
 
   loadAll: () => Promise<void>;
   addUserTest: (title: string, description: string, options?: { type?: 'positive' | 'negative' | 'edge'; steps?: string[]; startUrl?: string; executionPresetId?: string }) => Promise<void>;
@@ -77,9 +67,6 @@ interface TestState {
   setQuarantined: (testCaseId: string, value: boolean) => Promise<void>;
   checkStability: (testCaseId: string, attempts?: number) => Promise<void>;
   resumeTest: (testCaseId: string, startFromStep: number) => Promise<void>;
-  importFromTestRail: (runId: number) => Promise<void>;
-  setTestRailRunId: (runId: number) => Promise<void>;
-  pushResultsToTestRail: (runId: number) => Promise<void>;
   runTest: (testCaseId: string) => Promise<void>;
   runSelectedTests: (testCaseIds: string[]) => Promise<void>;
   runAllTests: (options?: { rerunAll?: boolean }) => Promise<void>;
@@ -123,101 +110,8 @@ export const useTestStore = create<TestState>((set, get) => ({
   targetOrigin: '',
   datasetErrors: {},
   stabilitySummaries: {},
-  testRailStatus: null,
 
   setTargetOrigin: (url) => set({ targetOrigin: url }),
-
-  /**
-   * Pull a TestRail run's cases in as Pathfinder test cases.
-   *
-   * Called from the side panel rather than the worker: this is `fetch` plus an
-   * IndexedDB write, and routing it through a message would add a hop for no
-   * capability. The host permission is requested first — the user grants their
-   * own TestRail instance, not a blanket origin.
-   */
-  importFromTestRail: async (runId) => {
-    set({ error: null, testRailStatus: null, isImporting: true });
-    try {
-      const settings = await settingsStorage.get();
-      const config = testRailConfigFrom(settings);
-      if (!config) {
-        set({ error: 'Add your TestRail host, email and API key in Settings first.' });
-        return;
-      }
-      if (!(await hasPermissionFor([config.host]))) {
-        const granted = await requestPermissionFor([config.host]);
-        if (!granted) {
-          set({ error: `Permission to reach ${config.host} was declined.` });
-          return;
-        }
-      }
-
-      const client = createTestRailClient(config);
-      const imported = importRunAsTestCases(await client.getTests(runId), runId);
-      if (imported.length === 0) {
-        set({ testRailStatus: { message: `Run ${runId} has no tests.`, failures: [] } });
-        return;
-      }
-
-      await Promise.all(imported.map((tc) => testCaseDB.put(tc)));
-      await get().setTestRailRunId(runId);
-      await get().loadAll();
-      set({
-        testRailStatus: {
-          message: `Imported ${imported.length} case(s) from run ${runId}.`,
-          failures: [],
-        },
-      });
-    } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err) });
-    } finally {
-      set({ isImporting: false });
-    }
-  },
-
-  /**
-   * Push the current results back to a TestRail run.
-   *
-   * A partial push is reported in full: knowing that 48 of 50 landed, and which
-   * two did not, is recoverable. A silent partial push is not.
-   */
-  pushResultsToTestRail: async (runId) => {
-    set({ error: null, testRailStatus: null });
-    try {
-      const settings = await settingsStorage.get();
-      const config = testRailConfigFrom(settings);
-      if (!config) {
-        set({ error: 'Add your TestRail host, email and API key in Settings first.' });
-        return;
-      }
-      if (!(await hasPermissionFor([config.host]))) {
-        const granted = await requestPermissionFor([config.host]);
-        if (!granted) {
-          set({ error: `Permission to reach ${config.host} was declined.` });
-          return;
-        }
-      }
-
-      const summary = await pushResultsToTestRail({
-        runId,
-        results: get().results,
-        client: createTestRailClient(config),
-        caseIdFor: (r) => caseIdFromTestCaseId(r.testCaseId),
-      });
-
-      await get().setTestRailRunId(runId);
-      set({
-        testRailStatus: {
-          message: `Pushed ${summary.pushed} result(s), attached ${summary.attached} screenshot(s).`,
-          failures: summary.failures.map((f) =>
-            f.caseId ? `C${f.caseId}: ${f.error}` : f.error
-          ),
-        },
-      });
-    } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err) });
-    }
-  },
 
   /**
    * Re-run a test from a given step.
@@ -233,14 +127,6 @@ export const useTestStore = create<TestState>((set, get) => ({
     });
     if (!resp?.success) set({ error: resp?.error ?? 'Failed to resume the test' });
   },
-
-  /** Remember the run so the next import or push does not re-ask. */
-  setTestRailRunId: async (runId: number) => {
-    const settings = await settingsStorage.get();
-    if (!settings.testrail) return;
-    await settingsStorage.save({ ...settings, testrail: { ...settings.testrail, lastRunId: runId } });
-  },
-
 
   /**
    * Attach pasted CSV as this test's data set.

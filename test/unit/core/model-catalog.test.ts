@@ -63,8 +63,18 @@ describe('listModels — request shape', () => {
   it('given_an_empty_key_then_it_fails_without_a_request', async () => {
     const fetchImpl = vi.fn();
     const result = await listModels('openai', '   ', fetchImpl as unknown as typeof fetch);
-    expect(result).toEqual({ ok: false, error: 'Enter an API key first.' });
+    expect(result).toEqual({ ok: false, error: 'Enter an API key (or a custom endpoint) first.' });
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('given_a_gateway_and_no_key_then_it_lists_through_the_gateway_without_auth', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    );
+    await listModels('openai', '', fetchImpl as unknown as typeof fetch, 'https://gw.corp.example/v1');
+    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://gw.corp.example/v1/models');
+    expect(init.headers).not.toHaveProperty('Authorization');
   });
 });
 

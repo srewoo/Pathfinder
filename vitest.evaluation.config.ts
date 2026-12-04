@@ -24,7 +24,9 @@ export default defineConfig({
     // The browser tier has its own config and command — it needs a display,
     // so including it here would make `npm run evaluate` fail on a headless box.
     include: ['test/evaluation/**/*.test.ts'],
-    exclude: ['test/evaluation/browser.test.ts'],
+    // The live-model tier spends money and needs a key; it has its own command
+    // (`npm run evaluate:model`) for the same reason.
+    exclude: ['test/evaluation/browser.test.ts', 'test/evaluation/live-model.test.ts'],
     // Scenario pages run real timers; the stability scenarios repeat five times.
     testTimeout: 30_000,
     hookTimeout: 30_000,

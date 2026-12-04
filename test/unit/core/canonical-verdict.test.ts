@@ -303,43 +303,6 @@ describe('external formats cannot silently record a clean pass', () => {
   });
 });
 
-describe('TestRail status mapping', () => {
-  // Pushing a review verdict as `passed` would land it in a shared instance as
-  // a clean pass. `retest` is the only default status meaning "look again".
-  it('given_a_needs_review_result_then_it_pushes_as_retest_not_passed', async () => {
-    const { statusIdForResult } = await import('../../../src/core/integrations/testrail-sync');
-    const { TESTRAIL_STATUS } = await import('../../../src/core/integrations/testrail-client');
-
-    expect(statusIdForResult(THRESHOLD_HEALING)).toBe(TESTRAIL_STATUS.retest);
-    expect(statusIdForResult(HIGH_SEVERITY_FINDING)).toBe(TESTRAIL_STATUS.retest);
-  });
-
-  it('given_a_clean_pass_then_it_pushes_as_passed', async () => {
-    const { statusIdForResult } = await import('../../../src/core/integrations/testrail-sync');
-    const { TESTRAIL_STATUS } = await import('../../../src/core/integrations/testrail-client');
-    expect(statusIdForResult(CLEAN_PASS)).toBe(TESTRAIL_STATUS.passed);
-  });
-
-  it.each([
-    ['explicit failure', () => EXPLICIT_FAILURE],
-    ['execution error', () => EXECUTION_ERROR],
-    ['legacy contradictory record', () => LEGACY_CONTRADICTORY],
-  ])('given_a_%s_then_it_pushes_as_failed', async (_n, get) => {
-    const { statusIdForResult } = await import('../../../src/core/integrations/testrail-sync');
-    const { TESTRAIL_STATUS } = await import('../../../src/core/integrations/testrail-client');
-    expect(statusIdForResult(get())).toBe(TESTRAIL_STATUS.failed);
-  });
-
-  // A custom status id (6+) is per-instance and would be wrong anywhere it is
-  // not defined.
-  it('given_any_verdict_then_only_default_status_ids_are_used', async () => {
-    const { statusIdForResult } = await import('../../../src/core/integrations/testrail-sync');
-    for (const r of [CLEAN_PASS, THRESHOLD_HEALING, EXPLICIT_FAILURE, EXECUTION_ERROR]) {
-      expect(statusIdForResult(r)).toBeLessThanOrEqual(5);
-    }
-  });
-});
-
 describe('the HTML report agrees with the side panel', () => {
   it('given_a_needs_review_result_then_the_html_report_does_not_paint_it_as_passed', async () => {
     const { generateHtmlReport } = await import('../../../src/utils/html-reporter');

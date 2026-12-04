@@ -53,6 +53,9 @@ const PROMO_2026 = 'Promotional rate through 2026-12-31; $1.50/$7.50 per 1M ther
  * overstate spend as confidently as the old table understated it.
  */
 export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
+  // ---- Chrome built-in (on-device) ----------------------------------------
+  'gemini-nano': { input: 0, output: 0, note: 'Runs on this device; there is no per-token charge.' },
+
   // ---- OpenAI --------------------------------------------------------------
   'gpt-6-astra': { input: 10, output: 50 },
 

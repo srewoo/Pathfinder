@@ -8,6 +8,8 @@ import { FlowsPanel } from './components/flows/FlowsPanel';
 import { TestPanel } from './components/tests/TestPanel';
 import { ResultsPanel } from './components/results/ResultsPanel';
 import { AnalysisPanel } from './components/analysis/AnalysisPanel';
+import { isTabEnabled } from './config/feature-flags';
+import { hasAiAccess } from '../core/ai/client-from-settings';
 import { SettingsPanel } from './components/settings/SettingsPanel';
 import { Modal } from './components/shared/Modal';
 import { OnboardingTour, TOUR_STEPS } from './components/onboarding/OnboardingTour';
@@ -66,13 +68,16 @@ export function App() {
 
   useEffect(() => {
     if (!settings.loaded) return;
-    if (!settings.apiKey) {
+    if (!hasAiAccess(settings)) {
       setSettingsOpen(true);
     }
-  }, [settings.loaded, settings.apiKey]);
+  }, [settings.loaded, settings.apiKey, settings.apiBaseUrl]);
 
   useEffect(() => {
-    const listener = (message: SidebarMessage) => {
+    const listener = (message: SidebarMessage, sender: chrome.runtime.MessageSender) => {
+      // Progress updates come only from our own service worker. A message from a
+      // content script (sender.tab set) or another extension is not one of ours.
+      if (sender.id !== chrome.runtime.id || sender.tab !== undefined) return;
       switch (message.type) {
         case 'CRAWL_PROGRESS':
           knowledge.setProgress(message.payload);
@@ -190,7 +195,7 @@ export function App() {
       case 'flows': return <FlowsPanel />;
       case 'tests': return <TestPanel />;
       case 'results': return <ResultsPanel />;
-      case 'analysis': return <AnalysisPanel />;
+      case 'analysis': return isTabEnabled('analysis') ? <AnalysisPanel /> : <ResultsPanel />;
     }
   };
 

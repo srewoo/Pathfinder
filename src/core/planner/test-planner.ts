@@ -280,7 +280,7 @@ function extractStartUrl(steps: ExecutionStep[], currentUrl: string): string | u
   return firstNavigate?.value ?? currentUrl ?? undefined;
 }
 
-function parsePlanResponse(raw: string): ExecutionStep[] {
+export function parsePlanResponse(raw: string): ExecutionStep[] {
   // Schema-validate the LLM output instead of a bare JSON.parse.
   const result = parseJSON(raw, isPlanShape);
   if (!result.ok) {

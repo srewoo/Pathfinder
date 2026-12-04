@@ -1,16 +1,20 @@
 import type { AIClientInterface, Message, ChatOptions, MessageContent } from './ai-client';
 import { recordChatUsage } from './token-tracker';
 import { createLogger } from '../../utils/logger';
+import { resolveBaseUrl } from './base-url';
 
 const log = createLogger('anthropic');
 
 export class AnthropicProvider implements AIClientInterface {
-  private readonly baseUrl = 'https://api.anthropic.com/v1';
+  private readonly baseUrl: string;
 
   constructor(
     private readonly apiKey: string,
-    private readonly model: string
-  ) {}
+    private readonly model: string,
+    baseUrl?: string
+  ) {
+    this.baseUrl = resolveBaseUrl(baseUrl, 'https://api.anthropic.com/v1');
+  }
 
   async chat(messages: Message[], options: ChatOptions = {}): Promise<string> {
     const { temperature = 0.3, maxTokens = 4096, timeoutMs = 60_000 } = options;
@@ -27,8 +31,12 @@ export class AnthropicProvider implements AIClientInterface {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-api-key': this.apiKey,
         'anthropic-version': '2023-06-01',
+        // Required for any request carrying a browser Origin, which a service
+        // worker fetch does. The model catalogue already sent it; chat did not.
+        'anthropic-dangerous-direct-browser-access': 'true',
+        // A gateway may inject the key itself, so an empty key sends no header.
+        ...(this.apiKey ? { 'x-api-key': this.apiKey } : {}),
       },
       signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify({

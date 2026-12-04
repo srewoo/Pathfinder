@@ -1,6 +1,8 @@
 import { Bug, Settings, Sun, Moon, HelpCircle, Globe } from 'lucide-react';
 import { useSettingsStore } from '../../stores/settings-store';
 import { useActiveOrigin, shortOrigin } from './AppContext';
+import { hasAiAccess } from '../../../core/ai/client-from-settings';
+import type { AIProvider } from '../../../storage/schemas';
 
 interface HeaderProps {
   onSettingsClick: () => void;
@@ -14,7 +16,12 @@ interface HeaderProps {
   runState?: string;
 }
 
-const providerLabel = { openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google' };
+const providerLabel: Record<AIProvider, string> = {
+  openai: 'OpenAI',
+  anthropic: 'Anthropic',
+  google: 'Google',
+  'chrome-builtin': 'On-device',
+};
 
 /**
  * One row, and the second line spent on context rather than on a tagline.
@@ -25,9 +32,9 @@ const providerLabel = { openai: 'OpenAI', anthropic: 'Anthropic', google: 'Googl
  * which page the panel is pointed at, and whether a run is in progress.
  */
 export function Header({ onSettingsClick, onHelpClick, runState }: HeaderProps) {
-  const { provider, apiKey, theme, setTheme } = useSettingsStore();
+  const { provider, apiKey, apiBaseUrl, theme, setTheme } = useSettingsStore();
   const { origin, known } = useActiveOrigin();
-  const hasKey = Boolean(apiKey);
+  const hasKey = hasAiAccess({ provider, apiKey, apiBaseUrl });
   const isLight = theme === 'light';
 
   const toggleTheme = () => setTheme(isLight ? 'dark' : 'light');
@@ -67,7 +74,11 @@ export function Header({ onSettingsClick, onHelpClick, runState }: HeaderProps) 
       <div className="flex items-center gap-1 flex-shrink-0">
         <span
           className="flex items-center gap-1 mr-0.5"
-          title={hasKey ? `${providerLabel[provider]} key configured` : 'No API key configured'}
+          title={
+            provider === 'chrome-builtin'
+              ? 'Gemini Nano runs on this device — no key needed'
+              : hasKey ? `${providerLabel[provider]} key configured` : 'No API key configured'
+          }
         >
           <span className={`w-1.5 h-1.5 rounded-full ${hasKey ? 'bg-success' : 'bg-warning'}`} />
           <span className="text-2xs text-text-muted hidden min-[340px]:inline">

@@ -1,5 +1,6 @@
 import { BookOpen, Search, GitBranch, FlaskConical, BarChart2, Shield } from 'lucide-react';
 import { SegmentedControl, type SegmentOption } from '../shared/SegmentedControl';
+import { isTabEnabled } from '../../config/feature-flags';
 
 export type Tab = 'knowledge' | 'explore' | 'flows' | 'tests' | 'results' | 'analysis';
 
@@ -36,7 +37,7 @@ interface TabNavProps {
  * support, making the panel's main navigation mouse-only.
  */
 export function TabNav({ active, onChange, counts }: TabNavProps) {
-  const tabs: ReadonlyArray<SegmentOption<Tab>> = [
+  const allTabs: ReadonlyArray<SegmentOption<Tab>> = [
     { id: 'knowledge', icon: BookOpen, label: 'Knowledge' },
     { id: 'explore', icon: Search, label: 'Explore' },
     {
@@ -66,6 +67,7 @@ export function TabNav({ active, onChange, counts }: TabNavProps) {
     },
     { id: 'analysis', icon: Shield, label: 'Analysis' },
   ];
+  const tabs = allTabs.filter((tab) => isTabEnabled(tab.id));
 
   return (
     <SegmentedControl
