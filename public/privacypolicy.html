@@ -1,315 +1,244 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>pathfinder — Privacy Policy</title>
-  <style>
-    :root {
-      --bg: #0f0f14;
-      --surface: #16161f;
-      --card: #1e1e2a;
-      --border: #2a2a3a;
-      --primary: #7c3aed;
-      --primary-light: #a78bfa;
-      --accent: #10b981;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.7;
-      padding-bottom: 60px;
-    }
-
-    .hero {
-      background: linear-gradient(135deg, #1a1030 0%, #0f0f14 60%);
-      border-bottom: 1px solid var(--border);
-      padding: 48px 24px 40px;
-      text-align: center;
-    }
-    .logo {
-      display: inline-flex; align-items: center; gap: 10px; margin-bottom: 16px;
-    }
-    .logo-icon {
-      width: 40px; height: 40px; background: var(--primary);
-      border-radius: 10px; display: flex; align-items: center; justify-content: center;
-      font-size: 22px;
-    }
-    .logo-text { font-size: 24px; font-weight: 700; }
-    .hero h1 { font-size: 26px; font-weight: 700; margin-bottom: 8px; }
-    .hero h1 span { color: var(--primary-light); }
-    .hero p { font-size: 14px; color: var(--muted); }
-
-    .container { max-width: 700px; margin: 0 auto; padding: 40px 24px 0; }
-
-    .updated {
-      font-size: 12px; color: var(--muted);
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 8px; padding: 8px 14px;
-      display: inline-block; margin-bottom: 32px;
-    }
-
-    .highlight-box {
-      border-radius: 12px; padding: 20px 24px;
-      margin-bottom: 32px;
-      background: rgba(16,185,129,.07);
-      border: 1px solid rgba(16,185,129,.2);
-    }
-    .highlight-box h2 {
-      font-size: 15px; font-weight: 700; color: #34d399;
-      margin-bottom: 10px; display: flex; align-items: center; gap: 8px;
-    }
-    .highlight-box ul {
-      list-style: none; padding: 0;
-    }
-    .highlight-box ul li {
-      font-size: 13px; color: var(--muted);
-      padding: 4px 0; display: flex; align-items: flex-start; gap: 8px;
-    }
-    .highlight-box ul li::before {
-      content: '✓'; color: #34d399; font-weight: 700; flex-shrink: 0;
-    }
-
-    h2.section-heading {
-      font-size: 16px; font-weight: 700;
-      color: var(--text); margin: 32px 0 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--border);
-    }
-    h2.section-heading span { color: var(--primary-light); margin-right: 8px; }
-
-    p { font-size: 14px; color: var(--muted); margin-bottom: 12px; }
-
-    .data-table {
-      width: 100%; border-collapse: collapse;
-      font-size: 13px; margin-bottom: 24px;
-      border-radius: 10px; overflow: hidden;
-    }
-    .data-table th {
-      background: var(--card); color: var(--text);
-      font-weight: 600; text-align: left;
-      padding: 10px 14px; border-bottom: 1px solid var(--border);
-    }
-    .data-table td {
-      padding: 10px 14px; color: var(--muted);
-      border-bottom: 1px solid var(--border);
-      vertical-align: top;
-    }
-    .data-table tr:last-child td { border-bottom: none; }
-    .data-table tr:nth-child(even) td { background: rgba(255,255,255,.02); }
-    .badge {
-      display: inline-block; font-size: 10px; font-weight: 700;
-      padding: 2px 7px; border-radius: 999px;
-    }
-    .badge-local  { background: rgba(16,185,129,.15); color: #34d399; }
-    .badge-ext    { background: rgba(59,130,246,.15);  color: #60a5fa; }
-    .badge-never  { background: rgba(239,68,68,.12);   color: #f87171; }
-
-    .contact-box {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 10px; padding: 16px 20px; margin-top: 8px;
-      font-size: 13px; color: var(--muted);
-    }
-
-    .page-footer {
-      text-align: center; padding: 32px 24px 0;
-      font-size: 12px; color: #4a5568;
-      border-top: 1px solid var(--border); margin-top: 40px;
-    }
-    .page-footer a { color: var(--primary-light); text-decoration: none; }
-    .page-footer a:hover { text-decoration: underline; }
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Pathfinder - Privacy policy</title>
+  <link rel="stylesheet" href="pages.css">
+  <script src="theme.js"></script>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 
-<div class="hero">
-  <div class="logo">
-    <div class="logo-icon">🐛</div>
-    <span class="logo-text">pathfinder</span>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="help.html"><img src="icons/icon48.png" width="28" height="28" alt="">Pathfinder</a>
+    <nav class="site-nav" aria-label="Pages">
+      <a href="help.html">Help</a>
+      <a href="privacypolicy.html" aria-current="page">Privacy policy</a>
+    </nav>
   </div>
-  <h1><span>Privacy Policy</span></h1>
-  <p>Plain English, no legalese. We respect your data.</p>
+</header>
+
+<div class="layout">
+  <nav class="toc" aria-labelledby="toc-title">
+    <h2 id="toc-title">On this page</h2>
+    <ol>
+      <li><a href="#summary">Summary</a></li>
+      <li><a href="#publisher">Who publishes Pathfinder</a></li>
+      <li><a href="#network">Where data goes</a></li>
+      <li><a href="#ai-data">What the AI provider receives</a></li>
+      <li><a href="#storage">What is stored on your device</a></li>
+      <li><a href="#deletion">Deleting your data</a></li>
+      <li><a href="#permissions">Permissions and why</a></li>
+      <li><a href="#limits">What this policy does not promise</a></li>
+      <li><a href="#changes">Changes and contact</a></li>
+    </ol>
+  </nav>
+
+  <main id="main">
+    <h1 class="page-title">Privacy policy</h1>
+    <p class="lead">What Pathfinder sends, where it sends it, and what it keeps on your device.</p>
+    <p class="meta">Last updated 4 December 2026. Applies to Pathfinder version 1.7.</p>
+
+    <section id="summary" aria-labelledby="summary-h">
+      <h2 id="summary-h">Summary</h2>
+      <ul>
+        <li>Pathfinder has no server of its own. Nothing is sent to its publisher.</li>
+        <li>The extension contains no analytics, telemetry, crash reporting or advertising code, and makes no request for them.</li>
+        <li>Page content from the app you test, your test goals, and sometimes screenshots are sent to the AI provider you choose, using your own API key. Chrome's on-device model is the exception: it sends nothing.</li>
+        <li>Everything Pathfinder learns and generates is stored in your browser profile, not encrypted by Pathfinder.</li>
+        <li>Personal data redaction before AI calls is on by default. It is pattern-based and has limits, described below.</li>
+      </ul>
+    </section>
+
+    <section id="publisher" aria-labelledby="publisher-h">
+      <h2 id="publisher-h">Who publishes Pathfinder</h2>
+      <div class="callout callout--todo">
+        <p class="callout__title">To be completed before publishing</p>
+        <p>Publisher or company name: <strong>[PUBLISHER NAME - TO BE FILLED IN]</strong></p>
+        <p>Privacy contact: <strong>[CONTACT EMAIL OR URL - TO BE FILLED IN]</strong></p>
+        <p>No publisher name or contact address was available to state. Do not publish this page with these placeholders.</p>
+      </div>
+    </section>
+
+    <section id="network" aria-labelledby="network-h">
+      <h2 id="network-h">Where data goes</h2>
+      <p>These are all of the network destinations the extension's code contacts. Each happens only for the feature named.</p>
+      <div class="table-wrap">
+        <table>
+          <caption>Network destinations</caption>
+          <thead><tr><th scope="col">Destination</th><th scope="col">When</th><th scope="col">What is sent</th></tr></thead>
+          <tbody>
+            <tr>
+              <th scope="row">AI provider: <span class="mono">api.openai.com</span>, <span class="mono">api.anthropic.com</span>, or <span class="mono">generativelanguage.googleapis.com</span></th>
+              <td>Whenever an AI step runs (exploration ranking, flow learning, test generation, planning, healing), using the provider you selected.</td>
+              <td>The prompt (see <a href="#ai-data">next section</a>) and your API key in the request header.</td>
+            </tr>
+            <tr>
+              <th scope="row">Custom gateway (your own URL)</th>
+              <td>If you set a Custom API endpoint in Settings. It replaces the provider's address for every AI call. It must be https, except localhost.</td>
+              <td>The same prompts as above. The key is sent only if you entered one. Your gateway's operator receives all of it.</td>
+            </tr>
+            <tr>
+              <th scope="row">Provider model list</th>
+              <td>When you press Test key.</td>
+              <td>A request to the provider's models endpoint with your API key. No page content.</td>
+            </tr>
+            <tr>
+              <th scope="row">Provider embedding API</th>
+              <td>If you choose API embeddings instead of Local, or Local embeddings cannot start. Used when indexing crawled documentation and searching it.</td>
+              <td>Chunks of crawled documentation text, and search queries.</td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="mono">huggingface.co</span></th>
+              <td>First use of Local embeddings only. The model is then kept in the browser's cache.</td>
+              <td>A download request for the model files (all-MiniLM-L6-v2, about 23 MB). It carries the usual request metadata, such as your IP address. No Pathfinder data.</td>
+            </tr>
+            <tr>
+              <th scope="row"><span class="mono">cdn.jsdelivr.net</span></th>
+              <td>Local embeddings, if the embedding library loads its WebAssembly runtime remotely.</td>
+              <td>A download request for runtime files, with the usual request metadata. No Pathfinder data. See the note after this table.</td>
+            </tr>
+            <tr>
+              <th scope="row">Documentation URL you enter in the Knowledge tab</th>
+              <td>When you press Crawl.</td>
+              <td>Requests for pages, <span class="mono">robots.txt</span> and sitemaps on that site, with your browser's cookies for that site and the User-Agent <span class="mono">pathfinder/1.0 (AI QA Assistant)</span>. With Render JavaScript on, pages open in a browser tab instead.</td>
+            </tr>
+            <tr>
+              <th scope="row">Image addresses found on crawled pages</th>
+              <td>Only if Describe images is on.</td>
+              <td>The extension downloads each image, then sends it to your AI provider for a description.</td>
+            </tr>
+            <tr>
+              <th scope="row">Webhook URL you configure</th>
+              <td>After a test, after a suite, or both, as you choose; and when you press Test.</td>
+              <td>A JSON message: event name, timestamp, test id, title, status, duration, error message, count of repaired locators, and counts of steps passed, failed and total. Plus any custom headers you entered.</td>
+            </tr>
+            <tr>
+              <th scope="row">The app under test</th>
+              <td>When you explore or run tests, and when an execution preset has an auth check URL.</td>
+              <td>The browser requests pages and data as it normally does. Pathfinder blocks write requests during runs (see the help page). The auth check URL is requested with your cookies.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout callout--note">
+        <p class="callout__title">Local embeddings and the CDN</p>
+        <p>The embedding library (Transformers.js) is not configured by Pathfinder to load its WebAssembly runtime from the extension package. Its default is to fetch those files from <span class="mono">cdn.jsdelivr.net</span>. The extension's build does not contain the runtime files. Whether the download occurs in your setup was not verified at run time. If you cannot accept any request to a CDN, do not select Local embeddings.</p>
+      </div>
+      <p><strong>Chrome built-in AI.</strong> If you choose the Chrome built-in provider, prompts are processed by Gemini Nano on your device and are not sent anywhere. Chrome itself downloads that model when you ask it to in Settings. That download is performed by Chrome under Google's terms, not by Pathfinder.</p>
+      <p><strong>Analytics and telemetry.</strong> The code contains none. It calls no analytics or error-reporting service and registers no uninstall page. Pathfinder's own pages (this one and the help page) load no remote scripts, fonts or images.</p>
+    </section>
+
+    <section id="ai-data" aria-labelledby="ai-data-h">
+      <h2 id="ai-data-h">What the AI provider receives</h2>
+      <p>Pathfinder works from your app's pages, so what it sends reflects whatever those pages show. With a cloud provider or a gateway, a prompt can contain:</p>
+      <ul>
+        <li><strong>Page excerpts</strong>: a compressed view of the page's elements, including visible text, labels, accessible names, selectors, URLs, and form field details such as names, types, labels and placeholders.</li>
+        <li><strong>Your test goals and steps</strong>, the notes and personality instructions you wrote, and values a test types into fields.</li>
+        <li><strong>Knowledge-base text</strong>: retrieved chunks of the documentation you crawled.</li>
+        <li><strong>Exploration results</strong>: page lists, flows, and error messages from failed steps.</li>
+        <li><strong>Screenshots</strong>: when a locator cannot be repaired by text means and a screenshot of the failure exists, it is sent for a vision-based proposal. Images found on crawled pages are sent if Describe images is on.</li>
+      </ul>
+      <p>If your app shows personal or confidential data, some of it can end up in these prompts. Use a staging copy with synthetic data where you can, and check the AI provider's data-use terms:
+        <a href="https://openai.com/policies/privacy-policy/">OpenAI</a>,
+        <a href="https://www.anthropic.com/legal/privacy">Anthropic</a>,
+        <a href="https://policies.google.com/privacy">Google</a>.
+        Pathfinder does not proxy or log these requests outside your browser.</p>
+
+      <h3>Personal data redaction</h3>
+      <p>Settings, Privacy and data, <strong>Redact personal data before AI calls</strong>. It is on by default. Turn it off by switching that option off.</p>
+      <ul>
+        <li><strong>What it replaces</strong>: email addresses, payment card numbers that pass a checksum, phone numbers in common formats, US social security numbers, JSON web tokens, and API keys or bearer tokens with well-known prefixes. Each is swapped for a placeholder such as <code>[EMAIL_1]</code> before sending, and swapped back in the reply so generated tests still contain real values. The mapping exists only in memory for the duration of one call.</li>
+        <li><strong>What it does not catch</strong>: names, street addresses, free-text personal details, and anything in an unusual format. <strong>Screenshots are never redacted</strong>, because pixels cannot be matched with text rules.</li>
+        <li>It is a pattern matcher. It reduces the risk and does not guarantee that no personal data is sent.</li>
+      </ul>
+    </section>
+
+    <section id="storage" aria-labelledby="storage-h">
+      <h2 id="storage-h">What is stored on your device</h2>
+      <p>Pathfinder stores data in your Chrome profile, in extension-private storage. Pathfinder does not encrypt it. It is protected by your operating system account and Chrome profile, like other extension data. Anyone with access to your unlocked profile or disk can read it.</p>
+      <div class="table-wrap">
+        <table>
+          <caption>Stored data</caption>
+          <thead><tr><th scope="col">Data</th><th scope="col">Where</th><th scope="col">Notes</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">AI API key</th><td>Chrome extension storage (local) by default</td><td>Stored in plain text, not encrypted. If you enable <em>Forget the API key when the browser closes</em>, it is kept in session storage instead: memory only, cleared when the browser closes, and not readable by page scripts. Switching modes removes the copy on disk.</td></tr>
+            <tr><th scope="row">Settings, theme, custom endpoint, webhook URL and headers</th><td>Extension storage (local)</td><td>Webhook headers are stored as you typed them, so a token you put there is stored in plain text.</td></tr>
+            <tr><th scope="row">Execution presets</th><td>Extension storage (local)</td><td>Names, start URLs, setup steps, session check selectors. Older versions could store captured session cookies in a preset; that capture was removed, but cookies already saved stay until you delete the preset.</td></tr>
+            <tr><th scope="row">Crawled documents and their embedding vectors</th><td>IndexedDB</td><td>Text from the documentation sites you crawled.</td></tr>
+            <tr><th scope="row">Exploration graph and snapshots</th><td>IndexedDB</td><td>Page URLs, element text and selectors, form fields, and observed write endpoints from your app. This can include personal data visible on those pages.</td></tr>
+            <tr><th scope="row">Flows, test cases, plans, test runs, results</th><td>IndexedDB</td><td>Includes step values, error messages, and healing records. Screenshots and screencast frames are stored with results, up to a cap (default 200 MB, adjustable in Settings). The oldest results lose their media first. Verdicts, steps and errors are kept.</td></tr>
+            <tr><th scope="row">Job state and run artifacts</th><td>IndexedDB</td><td>Progress of long jobs, and per-run records such as the heal log and the list of refused write requests.</td></tr>
+            <tr><th scope="row">API response schemas (baselines), exploration checkpoints, analysis reports, token and cost counters</th><td>Extension storage (local)</td><td>Used to compare runs and resume an exploration.</td></tr>
+            <tr><th scope="row">Response bodies</th><td>Extension storage (local)</td><td>Off by default. If you turn on <em>Retain API response bodies</em>: redacted bodies of the app's API responses, up to 50 per run, deleted after 24 hours or when you turn the option off. Never included in exports.</td></tr>
+            <tr><th scope="row">Local embedding model files</th><td>Browser cache</td><td>Kept after the first download so it is not fetched again.</td></tr>
+            <tr><th scope="row">Recent AI replies</th><td>Memory only</td><td>Up to 200 replies, for 30 minutes, for repeatable prompts. Lost when the extension's background worker restarts.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Changes to your app's browser state.</strong> Before each test, Pathfinder clears entries in the app's <span class="mono">localStorage</span> and <span class="mono">sessionStorage</span> except keys whose names look like tokens, auth, session ids or refresh or JWT values. It does not clear cookies at the default level.</p>
+      <p><strong>Exports.</strong> Reports, knowledge bases and exploration graphs that you export are files you control. They can contain page text and personal data from your app. Pathfinder does not send them anywhere.</p>
+    </section>
+
+    <section id="deletion" aria-labelledby="deletion-h">
+      <h2 id="deletion-h">Deleting your data</h2>
+      <ul>
+        <li><strong>Settings, Danger zone, Clear all data</strong> removes crawled documents and vectors, flows, test cases, results, execution plans, the exploration graph, test runs and graph snapshots.</li>
+        <li>It does <strong>not</strong> remove settings (including the API key and webhook), execution presets, job state and run artifacts, API baselines, checkpoints, cost counters, retained response bodies, or the downloaded embedding model.</li>
+        <li>Narrower options exist: delete exploration data or snapshots in the Explore tab, delete individual documents in Knowledge, delete tests in the Tests tab, turn off response-body retention to delete retained bodies, and delete an execution preset.</li>
+        <li>To clear the API key, empty the key field in Settings.</li>
+        <li><strong>Uninstalling the extension</strong> removes all of the data above that Chrome stores for it. Files you exported remain where you saved them.</li>
+        <li>Data already sent to an AI provider, a gateway or a webhook is held under that party's terms. Pathfinder cannot delete it.</li>
+      </ul>
+    </section>
+
+    <section id="permissions" aria-labelledby="permissions-h">
+      <h2 id="permissions-h">Permissions and why</h2>
+      <div class="table-wrap">
+        <table>
+          <caption>Chrome permissions requested in the manifest</caption>
+          <thead><tr><th scope="col">Permission</th><th scope="col">Why Pathfinder needs it</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><span class="mono">activeTab</span></th><td>To act on the tab you are looking at when you start a task from the panel.</td></tr>
+            <tr><th scope="row"><span class="mono">sidePanel</span></th><td>To show the Pathfinder interface in Chrome's side panel.</td></tr>
+            <tr><th scope="row"><span class="mono">storage</span></th><td>To keep settings and the smaller records listed above. Test data and the knowledge base live in IndexedDB, which needs no permission.</td></tr>
+            <tr><th scope="row"><span class="mono">scripting</span></th><td>To inject the content script into pages you granted access to, and to run small read or check scripts in them.</td></tr>
+            <tr><th scope="row"><span class="mono">tabs</span></th><td>To open and close the background tabs used for exploring and running tests, read their URLs, and detect navigation.</td></tr>
+            <tr><th scope="row"><span class="mono">alarms</span></th><td>To keep the background worker running during long explorations, crawls and test runs.</td></tr>
+            <tr><th scope="row"><span class="mono">debugger</span></th><td>To attach the Chrome DevTools Protocol to a tab. Pathfinder uses it to send real input events, capture screenshots and network activity, and to block write requests before they leave the browser. While attached, Chrome shows the banner "Pathfinder started debugging this browser". It detaches when the run ends. This is a powerful permission: while attached, the extension can observe the tab's requests and responses. Pathfinder reads response bodies only for the origins of the run, and stores them only if you turned retention on.</td></tr>
+            <tr><th scope="row"><span class="mono">optional_host_permissions</span>: <span class="mono">http://*/*</span>, <span class="mono">https://*/*</span></th><td>Not granted at install. Chrome asks you for each site, the first time you explore, crawl or run tests on it, and the grant is limited to that site's origin. Pathfinder cannot read pages on sites you did not grant. You can remove a grant in Chrome's extension settings.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The manifest does not request the <span class="mono">cookies</span> permission. Pathfinder does not read your browser's cookie store.</p>
+    </section>
+
+    <section id="limits" aria-labelledby="limits-h">
+      <h2 id="limits-h">What this policy does not promise</h2>
+      <ul>
+        <li>Pathfinder cannot control what the AI provider, gateway or webhook receiver does with data once it is sent.</li>
+        <li>Redaction is partial, and screenshots are not redacted.</li>
+        <li>Data in your browser profile is not encrypted by Pathfinder.</li>
+        <li>This page describes version 1.7. It is not a legal agreement and does not state compliance with any specific law or standard.</li>
+      </ul>
+    </section>
+
+    <section id="changes" aria-labelledby="changes-h">
+      <h2 id="changes-h">Changes and contact</h2>
+      <p>When this policy changes, the date at the top changes with it. Changes to what data leaves your device should be accompanied by a change to this page in the same release.</p>
+      <p>Contact: <strong>[CONTACT EMAIL OR URL - TO BE FILLED IN]</strong></p>
+    </section>
+  </main>
 </div>
 
-<div class="container">
-
-  <div class="updated">Last updated: March 2026 &nbsp;·&nbsp; Version 1.0.0</div>
-
-  <!-- Short summary -->
-  <div class="highlight-box">
-    <h2>🔒 The short version</h2>
-    <ul>
-      <li>All data stays in your browser. Nothing is sent to pathfinder servers — there are none.</li>
-      <li>Your API keys are stored locally in Chrome's encrypted storage, never transmitted to us.</li>
-      <li>Crawled content, vectors, flows, and test results are stored in your browser's IndexedDB.</li>
-      <li>AI calls go directly from your browser to your chosen provider (OpenAI / Anthropic / Google).</li>
-      <li>The <code style="font-size:11px;background:rgba(0,0,0,.3);padding:1px 5px;border-radius:3px">debugger</code> permission is used only during Explore to capture live page screenshots via CDP — it is detached immediately when exploration ends and no data leaves your device.</li>
-      <li>The <code style="font-size:11px;background:rgba(0,0,0,.3);padding:1px 5px;border-radius:3px">cookies</code> permission is used to restore your authenticated session for test runs — cookies are never sent to pathfinder or any third party.</li>
-      <li>We collect zero analytics, zero telemetry, and zero personal data.</li>
-    </ul>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>Pathfinder v1.7</span>
+    <a href="help.html">Help</a>
   </div>
-
-  <!-- 1 -->
-  <h2 class="section-heading"><span>1.</span> Who we are</h2>
-  <p>pathfinder is a Chrome browser extension that acts as an AI-powered QA engineer. It is a standalone client-side tool. There is no pathfinder server, cloud service, or backend.</p>
-
-  <!-- 2 -->
-  <h2 class="section-heading"><span>2.</span> What data is stored and where</h2>
-
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Data</th>
-        <th>Where stored</th>
-        <th>Leaves your device?</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>API key (OpenAI / Anthropic / Google)</td>
-        <td>Chrome <code>storage.local</code> (encrypted by Chrome)</td>
-        <td><span class="badge badge-ext">Sent to your provider only</span></td>
-      </tr>
-      <tr>
-        <td>Crawled page text &amp; embeddings</td>
-        <td>Browser IndexedDB</td>
-        <td><span class="badge badge-local">Local only</span></td>
-      </tr>
-      <tr>
-        <td>AI-learned user flows</td>
-        <td>Browser IndexedDB</td>
-        <td><span class="badge badge-local">Local only</span></td>
-      </tr>
-      <tr>
-        <td>Generated test cases</td>
-        <td>Browser IndexedDB</td>
-        <td><span class="badge badge-local">Local only</span></td>
-      </tr>
-      <tr>
-        <td>Test results &amp; screenshots</td>
-        <td>Browser IndexedDB</td>
-        <td><span class="badge badge-local">Local only</span></td>
-      </tr>
-      <tr>
-        <td>Interaction graph (from Explore)</td>
-        <td>Browser IndexedDB</td>
-        <td><span class="badge badge-local">Local only</span></td>
-      </tr>
-      <tr>
-        <td>Extension preferences &amp; theme</td>
-        <td>Chrome <code>storage.local</code></td>
-        <td><span class="badge badge-local">Local only</span></td>
-      </tr>
-      <tr>
-        <td>Personal information</td>
-        <td>—</td>
-        <td><span class="badge badge-never">Never collected</span></td>
-      </tr>
-      <tr>
-        <td>Analytics / crash reports / telemetry</td>
-        <td>—</td>
-        <td><span class="badge badge-never">Never collected</span></td>
-      </tr>
-    </tbody>
-  </table>
-
-  <!-- 3 -->
-  <h2 class="section-heading"><span>3.</span> Third-party AI providers</h2>
-  <p>When you use AI features (Explore, Flow Learning, Test Generation), pathfinder sends prompts directly from your browser to your configured provider:</p>
-  <ul style="list-style:none;padding:0;margin-bottom:16px">
-    <li style="font-size:13px;color:var(--muted);padding:4px 0">• <strong style="color:var(--text)">OpenAI</strong> — subject to <a href="https://openai.com/privacy" target="_blank" style="color:var(--primary-light)">OpenAI's privacy policy</a></li>
-    <li style="font-size:13px;color:var(--muted);padding:4px 0">• <strong style="color:var(--text)">Anthropic</strong> — subject to <a href="https://www.anthropic.com/privacy" target="_blank" style="color:var(--primary-light)">Anthropic's privacy policy</a></li>
-    <li style="font-size:13px;color:var(--muted);padding:4px 0">• <strong style="color:var(--text)">Google AI</strong> — subject to <a href="https://policies.google.com/privacy" target="_blank" style="color:var(--primary-light)">Google's privacy policy</a></li>
-  </ul>
-  <p>pathfinder does <strong>not</strong> proxy, log, or inspect these requests. The call goes directly from your browser to the provider using your own API key.</p>
-  <p>If you use the <strong>Local (Free)</strong> embedding mode, no data is sent to any external service — the model runs entirely in your browser via ONNX Runtime.</p>
-
-  <!-- 4 -->
-  <h2 class="section-heading"><span>4.</span> Website crawling</h2>
-  <p>When you crawl a website, pathfinder's service worker makes HTTP GET requests to the pages you specify. These requests:</p>
-  <ul style="list-style:disc;padding-left:20px;margin-bottom:16px">
-    <li style="font-size:13px;color:var(--muted);margin-bottom:6px">Use a <code>User-Agent</code> header identifying pathfinder (<code>pathfinder/1.0</code>)</li>
-    <li style="font-size:13px;color:var(--muted);margin-bottom:6px">Use your existing browser session (cookies, login state)</li>
-    <li style="font-size:13px;color:var(--muted);margin-bottom:6px">Are rate-limited (200 ms between batches) to avoid overloading servers</li>
-  </ul>
-  <p>The crawled text content is stored locally in IndexedDB. It is never uploaded anywhere.</p>
-
-  <!-- 5 -->
-  <h2 class="section-heading"><span>5.</span> Permissions explained</h2>
-  <table class="data-table">
-    <thead>
-      <tr><th>Permission</th><th>Why it's needed</th></tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><code>activeTab</code></td>
-        <td>To read the current page's URL and title so the extension knows which page to explore or test</td>
-      </tr>
-      <tr>
-        <td><code>tabs</code></td>
-        <td>To navigate tabs during test execution, monitor page loads, and detect URL changes after actions</td>
-      </tr>
-      <tr>
-        <td><code>scripting</code></td>
-        <td>To execute scripts inside the active tab — used to read the DOM, interact with elements, and verify authentication state during test runs</td>
-      </tr>
-      <tr>
-        <td><code>debugger</code></td>
-        <td>To attach Chrome DevTools Protocol (CDP) to a tab for live screencasting during Explore mode. This is used <strong>only</strong> while you run Explore — no page content is stored or transmitted beyond your device. The debugger is detached as soon as exploration ends.</td>
-      </tr>
-      <tr>
-        <td><code>cookies</code></td>
-        <td>To capture your existing browser session cookies and re-inject them before test execution, so tests run as an authenticated user. Cookies are read locally and never transmitted to any third party.</td>
-      </tr>
-      <tr>
-        <td><code>storage</code></td>
-        <td>To save your API key, preferences, and theme settings locally in Chrome's encrypted storage</td>
-      </tr>
-      <tr>
-        <td><code>sidePanel</code></td>
-        <td>To display the pathfinder UI in Chrome's side panel</td>
-      </tr>
-      <tr>
-        <td><code>alarms</code></td>
-        <td>To keep the service worker alive during long-running crawl and exploration jobs</td>
-      </tr>
-      <tr>
-        <td><code>host_permissions: &lt;all_urls&gt;</code></td>
-        <td>To crawl any help or docs site you specify, and to run tests against any web app. You control which URL is crawled or tested — pathfinder does not initiate any requests on its own.</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <!-- 6 -->
-  <h2 class="section-heading"><span>6.</span> Data deletion</h2>
-  <p>All locally stored data (crawled documents, vectors, flows, test cases, results) can be deleted at any time:</p>
-  <p style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px 16px;font-size:13px">
-    Open pathfinder → <strong>⚙ Settings</strong> → <strong style="color:#ef4444">Clear All Data</strong>
-  </p>
-  <p>Uninstalling the extension also removes all locally stored data.</p>
-
-  <!-- 7 -->
-  <h2 class="section-heading"><span>7.</span> Changes to this policy</h2>
-  <p>If this policy changes, the "Last updated" date at the top will be updated. We will not make changes that reduce your privacy without clear notice in the extension's changelog.</p>
-
-  <!-- 8 -->
-  <h2 class="section-heading"><span>8.</span> Contact</h2>
-  <div class="contact-box">
-    Questions about privacy? Open an issue on the project repository or contact the maintainer via the Chrome Web Store listing.
-  </div>
-
-</div>
-
-<div class="page-footer">
-  pathfinder v1.0.0 &nbsp;·&nbsp; All data stays in your browser &nbsp;·&nbsp;
-  <a href="help.html">Help</a>
-</div>
-
+</footer>
 </body>
 </html>

@@ -10,7 +10,7 @@
  */
 
 import type { AIClientInterface } from '../ai/ai-client';
-import type { ExecutionStep, ActionType, AssertType } from '../../storage/schemas';
+import type { ExecutionStep, PageSnapshot } from '../../storage/schemas';
 import { getPageSnapshot } from '../explorer/page-scanner';
 import { executeStep as executeStepViaPort } from '../step-executor';
 import { serializeCompressedDOM } from '../../utils/dom-compress';
@@ -19,6 +19,8 @@ import { createLogger } from '../../utils/logger';
 import { captureState, diffState, type StateSnapshot } from '../analysis/state-diff';
 import { deriveDocGroundedAssertions } from './doc-grounded-oracle';
 import { driverForTab } from '../step-executor';
+import { buildElementIndex, serializeElementIndex, type IndexedElement } from './element-index';
+import { parseNextAction, resolveTarget, buildStep, unusableStepReason } from './next-action';
 
 const log = createLogger('interactive-planner');
 const DEFAULT_MAX_STEPS = 20;
@@ -26,12 +28,40 @@ const DEFAULT_MAX_STEPS = 20;
 /** Max times the same action+selector can repeat before we detect a loop. */
 const MAX_ACTION_REPEATS = 2;
 
+export interface InteractivePlanOptions {
+  /**
+   * Show the model a numbered element list and have it answer with `[n]`
+   * instead of a CSS selector. Settings.indexedElementSelection; default off.
+   */
+  indexedElements?: boolean;
+}
+
 export interface InteractivePlanResult {
   steps: ExecutionStep[];
   goalAchieved: boolean;
   stepsExecuted: number;
   failureReason?: string;
+  /** Which element-selection strategy produced this plan. */
+  elementSelection: 'selector' | 'index';
+  /** Replies whose element reference could not be resolved (indexed mode only). */
+  indexMisses: number;
+  /** Replies refused as unverifiable or unrunnable (e.g. `assert visible body`), any mode. */
+  rejectedSteps: number;
 }
+
+/** What the model sees for one iteration, and how to resolve its reply. */
+interface PageView {
+  url: string;
+  context: string;
+  /** Present only in indexed mode. */
+  elementIndex?: IndexedElement[];
+}
+
+type StepRequest =
+  | { kind: 'error'; reason: string }
+  | { kind: 'done'; step?: ExecutionStep }
+  | { kind: 'miss'; reason: 'index' | 'rejected'; description: string; hint: string }
+  | { kind: 'step'; step: ExecutionStep; failureHint: string };
 
 /**
  * Walk the app step-by-step to produce a verified execution plan.
@@ -39,178 +69,245 @@ export interface InteractivePlanResult {
  * @param tabId     - The locked Chrome tab running the app.
  * @param goal      - Human-readable test goal (title + description).
  * @param aiClient  - AI client for per-step decisions.
- * @param maxSteps  - Safety cap on iterations (default 15).
+ * @param maxSteps  - Safety cap on iterations.
+ * @param options   - Element-selection strategy.
  */
 export async function interactivePlan(
   tabId: number,
   goal: string,
   aiClient: AIClientInterface,
-  maxSteps = DEFAULT_MAX_STEPS
+  maxSteps = DEFAULT_MAX_STEPS,
+  options: InteractivePlanOptions = {}
 ): Promise<InteractivePlanResult> {
+  const indexed = options.indexedElements === true;
   const completedSteps: ExecutionStep[] = [];
   let goalAchieved = false;
   let failureReason: string | undefined;
+  let indexMisses = 0;
+  let rejectedSteps = 0;
+  const countMiss = (reason: 'index' | 'rejected') => (reason === 'index' ? indexMisses++ : rejectedSteps++);
   /** Track action signatures to detect loops (e.g. click:Rooms → click:New design → click:Rooms…) */
   const actionHistory: string[] = [];
 
-  log.info(`Interactive planning for: "${goal.slice(0, 80)}"`);
+  log.info(`Interactive planning for: "${goal.slice(0, 80)}" (selection=${indexed ? 'index' : 'selector'})`);
 
   for (let iteration = 0; iteration < maxSteps; iteration++) {
     const snapshot = await getPageSnapshot(tabId).catch(() => null);
-    const currentUrl = snapshot?.url ?? '';
-    const domContext = snapshot
-      ? serializeCompressedDOM({
-          url: snapshot.url,
-          title: snapshot.title,
-          interactiveElements: snapshot.domCompressed,
-          visibleText: '',
-          truncated: false,
-        })
-      : 'No DOM snapshot available.';
+    const view = buildPageView(snapshot, indexed);
+    const stepsSoFar = describeSteps(completedSteps);
+    const ask = (hint: string | undefined, temperature: number) =>
+      requestStep(aiClient, goal, view, stepsSoFar, completedSteps.length + 1, hint, temperature);
 
-    const stepsSoFar = completedSteps.length
-      ? completedSteps.map((s, i) =>
-          `${i + 1}. [${s.action}] ${s.description}${s.selector ? ` (sel: ${s.selector})` : ''}${s.value ? ` → "${s.value}"` : ''}`
-        ).join('\n')
-      : 'None yet — this is the first step.';
+    const first = await ask(undefined, 0.1);
 
-    const prompt = PROMPTS.interactivePlanning;
-    let raw: string;
-    try {
-      raw = await aiClient.chat(
-        [
-          { role: 'system', content: prompt.system },
-          { role: 'user', content: prompt.user(goal, currentUrl, domContext, stepsSoFar) },
-        ],
-        { temperature: 0.1, jsonMode: true, maxTokens: 512 }
-      );
-    } catch (err) {
-      log.warn(`Interactive planner AI call failed at iteration ${iteration + 1}`, err);
-      failureReason = `AI call failed: ${err instanceof Error ? err.message : String(err)}`;
-      break;
-    }
-
-    const parsed = parseNextAction(raw);
-    if (!parsed) {
-      log.warn(`Failed to parse AI response at iteration ${iteration + 1}: ${raw.slice(0, 200)}`);
-      failureReason = 'AI returned unparseable JSON';
+    if (first.kind === 'error') {
+      log.warn(`Interactive planner stopped at iteration ${iteration + 1}: ${first.reason}`);
+      failureReason = first.reason;
       break;
     }
 
     // AI signals the goal is complete
-    if (parsed.isDone) {
+    if (first.kind === 'done') {
       goalAchieved = true;
-      if (parsed.action === 'assert' && parsed.selector) {
-        completedSteps.push(buildStep(parsed, completedSteps.length + 1));
-      }
+      if (first.step) completedSteps.push(first.step);
       log.info(`Interactive planning complete after ${completedSteps.length} steps (goal achieved)`);
       break;
     }
 
-    const step = buildStep(parsed, completedSteps.length + 1);
+    let retryHint: string;
+    let stuckOn: string;
 
-    // ── Loop detection: catch repeating action cycles ──────────────────
-    const actionSig = `${step.action}:${step.selector ?? ''}:${step.value ?? ''}`;
-    actionHistory.push(actionSig);
+    if (first.kind === 'step') {
+      const step = first.step;
 
-    // Check for 2-step cycles (A→B→A→B) or single-step repeats (A→A→A)
-    const repeatCount = actionHistory.filter((s) => s === actionSig).length;
-    if (repeatCount > MAX_ACTION_REPEATS) {
-      failureReason = `Loop detected: "${step.description}" repeated ${repeatCount} times. The planner is stuck.`;
-      log.warn(`Interactive planning stopping: ${failureReason}`);
-      break;
-    }
-
-    // Check for 2-step cycle pattern (last 4 entries form A-B-A-B)
-    if (actionHistory.length >= 4) {
-      const last4 = actionHistory.slice(-4);
-      if (last4[0] === last4[2] && last4[1] === last4[3] && last4[0] !== last4[1]) {
-        failureReason = `2-step loop detected: alternating between "${completedSteps[completedSteps.length - 1]?.description}" and "${step.description}"`;
+      // ── Loop detection: catch repeating action cycles ──────────────────
+      const loop = detectLoop(actionHistory, step, completedSteps);
+      if (loop) {
+        failureReason = loop;
         log.warn(`Interactive planning stopping: ${failureReason}`);
         break;
       }
+
+      log.info(`Step ${step.order}: [${step.action}] ${step.description.slice(0, 60)}`);
+      if (await executeAndRecord(tabId, step, view.url, completedSteps, aiClient)) continue;
+
+      log.warn(`Step ${step.order} failed, requesting alternative`);
+      retryHint = first.failureHint;
+      stuckOn = `Stuck at step ${step.order}: "${step.description}"`;
+    } else {
+      countMiss(first.reason);
+      log.warn(`Reply refused at step ${completedSteps.length + 1}: ${first.hint}`);
+      retryHint = first.hint;
+      stuckOn = `Stuck at step ${completedSteps.length + 1}: "${first.description}"`;
     }
 
-    log.info(`Step ${step.order}: [${step.action}] ${step.description.slice(0, 60)}`);
-
-    // Interactive planning is the ONE place a real state diff is available at
-    // generation time: it executes each step and observes the result. That is what
-    // makes doc-grounded assertions possible — the docs say what should happen, the
-    // diff says what did, and the assertion is written against the documented
-    // expectation.
-    const before = await tryCapture(tabId);
-    const succeeded = await executeStep(tabId, step);
-
-    if (succeeded) {
-      completedSteps.push(step);
-
-      if (before) {
-        const derived = await deriveAssertionsFor(
-          tabId,
-          step,
-          before,
-          currentUrl,
-          completedSteps.length - 1,
-          aiClient
-        );
-        // Emitted as ordinary assert steps so the rest of the pipeline needs no
-        // special case, and each carries the documentation that justifies it.
-        for (const assertStep of derived) {
-          completedSteps.push({ ...assertStep, order: completedSteps.length + 1 });
-        }
-      }
-
-      await delay(300); // brief pause for SPA state updates
+    // Give the AI one retry with failure context
+    const retry = await ask(retryHint, 0.2);
+    if (retry.kind === 'miss') countMiss(retry.reason);
+    if (retry.kind === 'step' && (await executeStep(tabId, retry.step))) {
+      log.info(`Retry succeeded with alternative selector: ${retry.step.selector}`);
+      completedSteps.push(retry.step);
+      await delay(300);
       continue;
     }
 
-    // Step failed — give AI one retry with failure context
-    log.warn(`Step ${step.order} failed, requesting alternative`);
-
-    let retryRaw: string | null = null;
-    try {
-      retryRaw = await aiClient.chat(
-        [
-          { role: 'system', content: prompt.system },
-          {
-            role: 'user',
-            content: prompt.user(
-              goal,
-              currentUrl,
-              domContext,
-              stepsSoFar,
-              `Previous attempt failed. Selector "${step.selector}" did not work. Look at the elements again and try a different selector or approach.`
-            ),
-          },
-        ],
-        { temperature: 0.2, jsonMode: true, maxTokens: 512 }
-      );
-    } catch { /* retry AI call failed — stop */ }
-
-    if (retryRaw) {
-      const retryParsed = parseNextAction(retryRaw);
-      if (retryParsed && !retryParsed.isDone) {
-        const retryStep = buildStep(retryParsed, completedSteps.length + 1);
-        if (await executeStep(tabId, retryStep)) {
-          log.info(`Retry succeeded with alternative selector: ${retryStep.selector}`);
-          completedSteps.push(retryStep);
-          await delay(300);
-          continue;
-        }
-      }
-    }
-
-    failureReason = `Stuck at step ${step.order}: "${step.description}"`;
+    failureReason = stuckOn;
     log.warn(`Interactive planning stopping: ${failureReason}`);
     break;
   }
+
+  if (indexed) log.info(`Indexed selection finished with ${indexMisses} unresolved reference(s)`);
 
   return {
     steps: completedSteps,
     goalAchieved,
     stepsExecuted: completedSteps.length,
     failureReason,
+    elementSelection: indexed ? 'index' : 'selector',
+    indexMisses,
+    rejectedSteps,
   };
+}
+
+function buildPageView(snapshot: PageSnapshot | null, indexed: boolean): PageView {
+  const url = snapshot?.url ?? '';
+  if (!snapshot) return { url, context: 'No DOM snapshot available.', elementIndex: indexed ? [] : undefined };
+
+  if (indexed) {
+    const elementIndex = buildElementIndex(snapshot.elements ?? []);
+    const context = `URL: ${snapshot.url}\nTitle: ${snapshot.title}\n\n${serializeElementIndex(elementIndex, snapshot.url)}`;
+    return { url, context, elementIndex };
+  }
+
+  const context = serializeCompressedDOM({
+    url: snapshot.url,
+    title: snapshot.title,
+    interactiveElements: snapshot.domCompressed,
+    visibleText: '',
+    truncated: false,
+  });
+  return { url, context };
+}
+
+function describeSteps(steps: readonly ExecutionStep[]): string {
+  if (steps.length === 0) return 'None yet — this is the first step.';
+  return steps
+    .map((s, i) =>
+      `${i + 1}. [${s.action}] ${s.description}${s.selector ? ` (sel: ${s.selector})` : ''}${s.value ? ` → "${s.value}"` : ''}`
+    )
+    .join('\n');
+}
+
+/** Ask the model for the next action and resolve it to a runnable step. Never throws. */
+async function requestStep(
+  aiClient: AIClientInterface,
+  goal: string,
+  view: PageView,
+  stepsSoFar: string,
+  order: number,
+  hint: string | undefined,
+  temperature: number
+): Promise<StepRequest> {
+  const prompt = view.elementIndex ? PROMPTS.interactivePlanningIndexed : PROMPTS.interactivePlanning;
+  let raw: string;
+  try {
+    raw = await aiClient.chat(
+      [
+        { role: 'system', content: prompt.system },
+        { role: 'user', content: prompt.user(goal, view.url, view.context, stepsSoFar, hint) },
+      ],
+      { temperature, jsonMode: true, maxTokens: 512 }
+    );
+  } catch (err) {
+    return { kind: 'error', reason: `AI call failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+
+  const parsed = parseNextAction(raw);
+  if (!parsed) {
+    log.warn(`Failed to parse AI response: ${raw.slice(0, 200)}`);
+    return { kind: 'error', reason: 'AI returned unparseable JSON' };
+  }
+
+  const unusable = unusableStepReason(parsed);
+  // A done-claim with a usable closing check, or none, is honoured below; one
+  // whose only evidence always passes is not evidence — refuse it like any step.
+  if (unusable && (!parsed.isDone || parsed.action === 'assert')) {
+    return { kind: 'miss', reason: 'rejected', description: parsed.description, hint: unusable };
+  }
+
+  const target = resolveTarget(parsed, view.elementIndex);
+
+  if (parsed.isDone) {
+    // A completion signal is honoured even when its closing assert cannot be
+    // resolved: the goal was reached, only the final check is dropped.
+    const keepAssert = parsed.action === 'assert' && target.ok && target.selector;
+    return { kind: 'done', step: keepAssert ? buildStep(parsed, order, target.selector) : undefined };
+  }
+
+  if (!target.ok) return { kind: 'miss', reason: 'index', description: parsed.description, hint: target.hint };
+
+  const step = buildStep(parsed, order, target.selector);
+  const failureHint = view.elementIndex && parsed.index !== undefined
+    ? `Previous attempt failed. Element [${parsed.index}] did not work. Choose a different element or approach.`
+    : `Previous attempt failed. Selector "${step.selector}" did not work. Look at the elements again and try a different selector or approach.`;
+  return { kind: 'step', step, failureHint };
+}
+
+/** Record the step's signature and return a failure reason if planning is looping. */
+function detectLoop(
+  actionHistory: string[],
+  step: ExecutionStep,
+  completedSteps: readonly ExecutionStep[]
+): string | undefined {
+  const actionSig = `${step.action}:${step.selector ?? ''}:${step.value ?? ''}`;
+  actionHistory.push(actionSig);
+
+  // Single-step repeats (A→A→A)
+  const repeatCount = actionHistory.filter((s) => s === actionSig).length;
+  if (repeatCount > MAX_ACTION_REPEATS) {
+    return `Loop detected: "${step.description}" repeated ${repeatCount} times. The planner is stuck.`;
+  }
+
+  // 2-step cycle pattern (last 4 entries form A-B-A-B)
+  if (actionHistory.length >= 4) {
+    const last4 = actionHistory.slice(-4);
+    if (last4[0] === last4[2] && last4[1] === last4[3] && last4[0] !== last4[1]) {
+      return `2-step loop detected: alternating between "${completedSteps[completedSteps.length - 1]?.description}" and "${step.description}"`;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Execute a step and, on success, record it plus any doc-grounded assertions.
+ *
+ * Interactive planning is the ONE place a real state diff is available at
+ * generation time: it executes each step and observes the result. That is what
+ * makes doc-grounded assertions possible — the docs say what should happen, the
+ * diff says what did, and the assertion is written against the documented
+ * expectation.
+ */
+async function executeAndRecord(
+  tabId: number,
+  step: ExecutionStep,
+  pageUrl: string,
+  completedSteps: ExecutionStep[],
+  aiClient: AIClientInterface
+): Promise<boolean> {
+  const before = await tryCapture(tabId);
+  if (!(await executeStep(tabId, step))) return false;
+
+  completedSteps.push(step);
+  if (before) {
+    const derived = await deriveAssertionsFor(tabId, step, before, pageUrl, completedSteps.length - 1, aiClient);
+    // Emitted as ordinary assert steps so the rest of the pipeline needs no
+    // special case, and each carries the documentation that justifies it.
+    for (const assertStep of derived) {
+      completedSteps.push({ ...assertStep, order: completedSteps.length + 1 });
+    }
+  }
+  await delay(300); // brief pause for SPA state updates
+  return true;
 }
 
 async function executeStep(tabId: number, step: ExecutionStep): Promise<boolean> {
@@ -243,80 +340,6 @@ async function executeStep(tabId: number, step: ExecutionStep): Promise<boolean>
   }
 }
 
-// ─── Parsing ──────────────────────────────────────────────────────────────────
-
-interface ParsedAction {
-  action: ActionType;
-  selector?: string;
-  value?: string;
-  description: string;
-  assertType?: AssertType;
-  assertExpected?: string;
-  key?: string;
-  isDone: boolean;
-}
-
-function parseNextAction(raw: string): ParsedAction | null {
-  try {
-    const cleaned = raw.replace(/```json\n?|\n?```/g, '').trim();
-    const json = JSON.parse(cleaned) as Record<string, unknown>;
-    const isDone = json['isDone'] === true;
-    const action = normalizeAction(json['action']);
-    // Reject an unrecognized action instead of coercing it to a click — unless
-    // this is a completion signal, where the action field is irrelevant.
-    if (action === null && !isDone) return null;
-    return {
-      action: action ?? 'assert',
-      selector: typeof json['selector'] === 'string' ? json['selector'] : undefined,
-      value: typeof json['value'] === 'string' ? json['value'] : undefined,
-      description: typeof json['description'] === 'string' ? json['description'] : 'Action',
-      assertType: typeof json['assertType'] === 'string' ? json['assertType'] as AssertType : undefined,
-      assertExpected: typeof json['assertExpected'] === 'string' ? json['assertExpected'] : undefined,
-      key: typeof json['key'] === 'string' ? json['key'] : undefined,
-      isDone: json['isDone'] === true,
-    };
-  } catch {
-    return null;
-  }
-}
-
-const ACTION_ALIASES: Record<string, ActionType> = {
-  fill: 'type', input: 'type', enter: 'type', write: 'type',
-  tap: 'click', press: 'click', goto: 'navigate', visit: 'navigate',
-  verify: 'assert', expect: 'assert',
-  key: 'press_key', keyboard: 'press_key',
-  dropdown: 'select', choose: 'select',
-};
-
-const VALID_ACTIONS = new Set<ActionType>([
-  'click', 'double_click', 'type', 'navigate', 'wait', 'assert', 'scroll',
-  'hover', 'select', 'check', 'uncheck', 'clear', 'press_key', 'drag_drop',
-  'upload_file', 'dismiss_dialog',
-]);
-
-/** Resolve a raw action to a known ActionType, or `null` if unrecognized. */
-function normalizeAction(raw: unknown): ActionType | null {
-  if (typeof raw === 'string') {
-    const lower = raw.toLowerCase();
-    if (VALID_ACTIONS.has(lower as ActionType)) return lower as ActionType;
-    if (ACTION_ALIASES[lower]) return ACTION_ALIASES[lower];
-  }
-  return null;
-}
-
-function buildStep(parsed: ParsedAction, order: number): ExecutionStep {
-  const step: ExecutionStep = {
-    order,
-    action: parsed.action,
-    description: parsed.description,
-  };
-  if (parsed.selector) step.selector = parsed.selector;
-  if (parsed.value) step.value = parsed.value;
-  if (parsed.assertType) step.assertType = parsed.assertType;
-  if (parsed.assertExpected) step.assertExpected = parsed.assertExpected;
-  if (parsed.key) step.key = parsed.key;
-  return step;
-}
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

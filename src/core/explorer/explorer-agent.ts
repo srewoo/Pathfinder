@@ -1,5 +1,5 @@
 import { scanPage, scanFormFields, scanPageLinks, scanPageMetadata, scanUnscannedFrames, revealPageContent, getPageSnapshot, partitionExplorationTargets,
-  unionWithRevealCandidates, type TargetPartition, detectModal, scanPageActions, scanDataTables, scanPageType, scanWizardSteps, scanConditionalFields } from './page-scanner';
+  completeWithUnrankedTargets, type TargetPartition, detectModal, scanPageActions, scanDataTables, scanPageType, scanWizardSteps, scanConditionalFields } from './page-scanner';
 import {
   createGraph,
   addNode,
@@ -11,10 +11,12 @@ import {
   removeNode,
   pruneStaleNodes,
 } from './interaction-graph';
-import type { InteractionGraph, InteractiveElement, FormField, ModalDiscovery, ExplorationProgress, ExplorationCoverage } from '../../storage/schemas';
+import type { InteractionGraph, InteractiveElement, FormField, ModalDiscovery, ExplorationProgress, ExplorationCoverage, WriteControl } from '../../storage/schemas';
 import type { AIClientInterface } from '../ai/ai-client';
 import { getAgentActions } from './action-ranker';
 import { probeSelectionActions } from './selection-explorer';
+import { probeSearchFields, MEASURE_EXPR, type PageMeasure } from './search-probe';
+import { writesDuring, describeWrite } from '../safety/write-attribution';
 import { classifyControl, isSafeToClick, isSessionEndingUrl } from './danger-heuristics';
 import { detectSPARoutes } from './spa-detector';
 import { getActiveTabId } from '../../messaging/messenger';
@@ -277,7 +279,7 @@ const MAX_EXPLORE_CONCURRENCY = 4;
 
 
 /** Max elements newly revealed by clicks (dropdowns/menus) to follow per page. */
-const MAX_REVEALED_PER_PAGE = 150;
+const MAX_REVEALED_PER_PAGE = 300;
 /** Timeout for a single exploration click + modal detect cycle (ms). */
 const SINGLE_CLICK_TIMEOUT_MS = 20_000;
 /**
@@ -606,6 +608,28 @@ export async function exploreApp(options: ExploreOptions = {}): Promise<ExploreR
     allowMutations: submitForms,
   });
   const exploreLedger = createMutationLedger();
+  /** Search fields already probed this run — an app-shell search is probed once. */
+  const probedSearchFields = new Set<string>();
+
+  /**
+   * Note on the page which control issued writes during its click. Refused in
+   * read-only runs, so the effect is unknown — but that the control WRITES is
+   * now known, and test generation can treat it as a mutation.
+   */
+  function recordWriteControl(
+    node: { writeControls?: WriteControl[] },
+    target: { selector: string; text?: string; ariaLabel?: string; description?: string },
+    tabId: number,
+    from: number
+  ): void {
+    const writes = writesDuring(exploreLedger.entries(), tabId, from, Date.now());
+    if (writes.length === 0) return;
+    const label = resolveElementLabel(target);
+    const requests = [...new Set(writes.map(describeWrite))];
+    const outcome = writes.some((w) => w.outcome === 'permitted') ? 'permitted' : 'refused';
+    (node.writeControls ??= []).push({ selector: target.selector, label, requests, outcome });
+    log.info(`"${label}" writes: ${requests.join(', ')} (${outcome})`);
+  }
   const safetyHandles: SafetyHandle[] = [];
   if (isPolicyEmpty(explorePolicy)) {
     log.warn(
@@ -1098,6 +1122,10 @@ export async function exploreApp(options: ExploreOptions = {}): Promise<ExploreR
     const partition = partitionExplorationTargets(elements, getVisitedForPage(currentUrl), {
       includeDangerous,
       maxTargets: exhaustiveThisPage ? EXHAUSTIVE_TARGET_CAP : undefined,
+      // Read-only: a toggle that saves on change is refused at the network, so
+      // clicking view switches and settings switches is harmless and reveals
+      // the alternate view. With writes enabled they stay out of the click set.
+      includeStateToggles: !submitForms,
     });
     // Say what was withheld. Skipping 50 delete buttons and reporting nothing
     // looks identical to a page that had none (§13, no silent caps).
@@ -1141,7 +1169,7 @@ export async function exploreApp(options: ExploreOptions = {}): Promise<ExploreR
         // elements exist is not. The union is bounded so agent mode keeps its
         // cost advantage, and drawn from the already-gated partition so the
         // safety classifier's refusals are inherited rather than re-litigated.
-        const union = unionWithRevealCandidates(
+        const union = completeWithUnrankedTargets(
           ranked,
           partition.targets,
           (t) => t.selector,
@@ -1149,25 +1177,22 @@ export async function exploreApp(options: ExploreOptions = {}): Promise<ExploreR
             selector: el.selector,
             text: el.text || undefined,
             ariaLabel: el.ariaLabel || undefined,
-            description: `Reveal candidate: ${resolveElementLabel(el)}`,
+            description: `Not AI-ranked: ${resolveElementLabel(el)}`,
           })
         );
         targets = union.targets;
 
         log.info(
-          `Agent mode: clicking ${ranked.length} AI-ranked element(s) on ` +
+          `Agent mode: clicking ${ranked.length} AI-ranked element(s) first on ` +
             `"${currentTitle || currentUrl}"` +
-            (union.added > 0
-              ? `, plus ${union.added} stay-on-page control(s) the ranker omitted`
-              : '')
+            (union.added > 0 ? `, then the other ${union.added} control(s) on the page` : '')
         );
         if (union.omitted > 0) {
           // §13: a cap that drops candidates says so. Without this, a page with
           // many buttons looks fully explored when it was not.
           addWarning(
-            `${union.omitted} stay-on-page control(s) on ${currentUrl} were neither ` +
-              `AI-ranked nor within the reveal-candidate cap — a form behind one of ` +
-              `them would not be captured.`
+            `${union.omitted} control(s) on ${currentUrl} were left out by an explicit cap ` +
+              `— a form behind one of them would not be captured.`
           );
         }
       }
@@ -1246,10 +1271,12 @@ export async function exploreApp(options: ExploreOptions = {}): Promise<ExploreR
         let stayedOnPage = true;
         await withTimeout(SINGLE_CLICK_TIMEOUT_MS, async () => {
           const beforeUrl = currentUrl;
+          const clickStartedAt = Date.now();
           await executeStepViaPort({ order: 0, action: 'click', selector: target.selector, description: `Explore: ${resolveElementLabel(target)}` }, tabId);
 
           // Wait for any click-triggered XHR/route change to settle.
           await settle(tabId, { idleMs: 350 });
+          recordWriteControl(node, target, tabId, clickStartedAt);
 
           const afterUrl = await readCurrentUrl(tabId, currentUrl);
           const change = classifyUrlChange(beforeUrl, afterUrl);
@@ -1433,6 +1460,30 @@ export async function exploreApp(options: ExploreOptions = {}): Promise<ExploreR
       addWarning(
         `Selection exploration failed on ${currentUrl}: ${err instanceof Error ? err.message : String(err)}`
       );
+    }
+
+    // ── 5c. Search probing: what does a query in each search field do? ────────
+    // Reads only (GET or GraphQL query), and each field is cleared afterwards.
+    try {
+      const measureNow = async (): Promise<PageMeasure & { query: string }> =>
+        evaluateInTab<PageMeasure & { query: string }>(tabId, MEASURE_EXPR);
+      const searchProbes = await probeSearchFields(formFields, probedSearchFields, {
+        pickQuery: async () => (await measureNow()).query,
+        type: async (selector, value, description) => {
+          await executeStepViaPort({ order: 0, action: 'type', selector, value, description }, tabId);
+        },
+        clear: async (selector, description) => {
+          await executeStepViaPort({ order: 0, action: 'clear', selector, description }, tabId);
+        },
+        escape: async () => {
+          await executeStepViaPort({ order: 0, action: 'press_key', key: 'Escape', description: 'Explore: dismiss search popup' }, tabId);
+        },
+        measure: measureNow,
+        settle: () => settle(tabId, { idleMs: 500 }),
+      });
+      if (searchProbes.length > 0) node.searchProbes = searchProbes;
+    } catch (err) {
+      addWarning(`Search probing failed on ${currentUrl}: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     // ── 6. Form interaction discovery (mutates app — gated behind submitForms) ──

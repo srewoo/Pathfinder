@@ -235,6 +235,33 @@ export function SettingsPanel() {
                   : 'Generates all steps from a single DOM snapshot. Fastest.'}
               </p>
             </div>
+            {/* ── Indexed element selection (experimental) ── */}
+            <div className="rounded-lg border border-border overflow-hidden">
+              <button
+                type="button"
+                aria-pressed={store.indexedElementSelection === true}
+                onClick={() => void store.setIndexedElementSelection(!store.indexedElementSelection)}
+                className={[
+                  'w-full flex items-start gap-3 p-3 text-left transition-colors',
+                  store.indexedElementSelection
+                    ? 'bg-primary-dim'
+                    : 'bg-surface-2 hover:bg-surface-3',
+                ].join(' ')}
+              >
+                <div className={`mt-0.5 flex-shrink-0 w-4 h-4 rounded border-2 flex items-center justify-center ${store.indexedElementSelection ? 'border-primary bg-primary' : 'border-border'}`}>
+                  {store.indexedElementSelection && <div className="w-1.5 h-1.5 bg-primary-ink rounded-sm" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-medium text-text-primary">Indexed element selection</span>
+                    <span className="text-2xs bg-surface-3 text-text-secondary border border-border-light px-1.5 py-px rounded-sm font-medium">Experimental</span>
+                  </div>
+                  <p className="text-2xs text-text-muted mt-0.5">
+                    During interactive planning, the AI picks elements by number from the scanned page instead of writing selectors, so it cannot invent one. No effect in single-shot mode.
+                  </p>
+                </div>
+              </button>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-text-secondary">Max crawl pages</label>

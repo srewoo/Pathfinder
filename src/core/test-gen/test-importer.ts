@@ -2,7 +2,7 @@ import type { AIClientInterface } from '../ai/ai-client';
 import type { TestCase } from '../../storage/schemas';
 import { PROMPTS } from '../ai/prompt-templates';
 import { searchByText, formatSearchResults } from '../knowledge/vector-search';
-import { loadGraph } from '../explorer/interaction-graph';
+import { loadGraphForGeneration } from '../explorer/interaction-graph';
 import { getAllFlows } from '../flow/flow-store';
 import { testCaseDB, planDB, vectorDB } from '../../storage/indexed-db';
 import { generateId } from '../../utils/hash';
@@ -104,7 +104,7 @@ export async function expandImportedTests(
   onProgress?: (progress: ImportProgress) => void
 ): Promise<ExpandedImportedTestCase[]> {
   // Load raw data once — each test case will query for relevant subsets
-  const [graph, flows] = await Promise.all([loadGraph(), getAllFlows()]);
+  const [graph, flows] = await Promise.all([loadGraphForGeneration(), getAllFlows()]);
   const expanded: ExpandedImportedTestCase[] = [];
 
   for (let i = 0; i < importedTests.length; i++) {
@@ -145,7 +145,7 @@ export async function expandAndSaveTestCase(
     executionPresetId: input.executionPresetId,
   };
 
-  const [graph, flows] = await Promise.all([loadGraph(), getAllFlows()]);
+  const [graph, flows] = await Promise.all([loadGraphForGeneration(), getAllFlows()]);
   const importedWithUrl = {
     ...imported,
     startUrl: imported.startUrl || input.startUrl || inferStartUrlFromTitle(imported.title, graph),
@@ -222,7 +222,7 @@ export async function regenerateTestCaseSteps(
     executionPresetId: existing.executionPresetId,
   };
 
-  const [graph, flows] = await Promise.all([loadGraph(), getAllFlows()]);
+  const [graph, flows] = await Promise.all([loadGraphForGeneration(), getAllFlows()]);
   const importedWithUrl = {
     ...imported,
     startUrl: imported.startUrl || inferStartUrlFromTitle(imported.title, graph),

@@ -1,994 +1,287 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pathfinder — Help</title>
-  <style>
-    :root {
-      --bg: #0f0f14;
-      --surface: #16161f;
-      --card: #1e1e2a;
-      --card-2: #232333;
-      --border: #2a2a3a;
-      --primary: #7c3aed;
-      --primary-light: #a78bfa;
-      --accent: #10b981;
-      --warn: #f59e0b;
-      --info: #3b82f6;
-      --pink: #ec4899;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --faint: #4a5568;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-      padding: 0 0 60px;
-    }
-
-    a { color: var(--primary-light); }
-
-    code {
-      font-family: 'JetBrains Mono', Menlo, monospace;
-      font-size: 12px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      padding: 1px 6px;
-      border-radius: 4px;
-      color: var(--primary-light);
-    }
-    pre {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px 14px;
-      overflow-x: auto;
-      font-family: 'JetBrains Mono', Menlo, monospace;
-      font-size: 12px;
-      color: var(--text);
-      margin: 8px 0;
-    }
-    pre code { background: none; border: 0; padding: 0; color: var(--text); }
-
-    /* ── Hero ── */
-    .hero {
-      background: linear-gradient(135deg, #1a1030 0%, #0f0f14 60%);
-      border-bottom: 1px solid var(--border);
-      padding: 48px 24px 40px;
-      text-align: center;
-    }
-    .logo { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 16px; }
-    .logo-icon {
-      width: 40px; height: 40px;
-      background: var(--primary);
-      border-radius: 10px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 22px;
-    }
-    .logo-text { font-size: 24px; font-weight: 700; color: var(--text); }
-    .hero h1 { font-size: 28px; font-weight: 700; margin-bottom: 10px; }
-    .hero h1 span { color: var(--primary-light); }
-    .hero p { font-size: 15px; color: var(--muted); max-width: 580px; margin: 0 auto; }
-
-    /* ── Layout ── */
-    .container { max-width: 820px; margin: 0 auto; padding: 40px 24px 0; }
-    .section { margin-bottom: 56px; }
-    .section-title {
-      font-size: 11px; font-weight: 700; letter-spacing: .12em;
-      text-transform: uppercase; color: var(--primary-light);
-      margin-bottom: 20px; display: flex; align-items: center; gap: 8px;
-    }
-    .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
-    .section h2 { font-size: 20px; font-weight: 700; margin: 0 0 8px; }
-    .section p { color: var(--muted); font-size: 14px; }
-
-    /* ── Two-mode banner ── */
-    .modes {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
-    }
-    @media (max-width: 540px) { .modes { grid-template-columns: 1fr; } }
-    .mode {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 12px; padding: 18px;
-    }
-    .mode h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
-    .mode .mode-emoji { font-size: 18px; }
-    .mode p { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
-    .mode ul { font-size: 12px; color: var(--muted); padding-left: 18px; }
-    .mode ul li { margin-bottom: 3px; }
-
-    /* ── Flowchart ── */
-    .flow { display: flex; flex-direction: column; gap: 0; align-items: center; width: 100%; }
-
-    .flow-step {
-      width: 100%; max-width: 560px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 20px;
-      display: flex; align-items: flex-start; gap: 16px;
-      position: relative;
-    }
-    .flow-step:hover { border-color: var(--primary); }
-
-    .step-num {
-      width: 32px; height: 32px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 13px; font-weight: 700;
-      flex-shrink: 0; margin-top: 1px;
-    }
-    .step-body h3 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
-    .step-body p  { font-size: 13px; color: var(--muted); }
-
-    .flow-arrow { width: 2px; height: 28px; background: var(--border); position: relative; }
-    .flow-arrow::after {
-      content: ''; position: absolute; bottom: -1px; left: 50%; transform: translateX(-50%);
-      border-left: 5px solid transparent; border-right: 5px solid transparent;
-      border-top: 7px solid var(--border);
-    }
-
-    .c-purple { background: rgba(124,58,237,.15); color: #a78bfa; }
-    .c-green  { background: rgba(16,185,129,.15); color: #34d399; }
-    .c-blue   { background: rgba(59,130,246,.15); color: #60a5fa; }
-    .c-amber  { background: rgba(245,158,11,.15); color: #fbbf24; }
-    .c-pink   { background: rgba(236,72,153,.15); color: #f472b6; }
-    .c-cyan   { background: rgba(6,182,212,.15); color: #67e8f9; }
-
-    /* ── Cards / grid ── */
-    .steps-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 540px) { .steps-grid { grid-template-columns: 1fr; } }
-
-    .step-card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 12px; padding: 16px;
-    }
-    .step-card .tab-badge {
-      display: inline-flex; align-items: center; gap: 5px;
-      font-size: 11px; font-weight: 600; letter-spacing: .04em;
-      padding: 3px 8px; border-radius: 999px; margin-bottom: 10px;
-    }
-    .step-card h3 { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-    .step-card p  { font-size: 12px; color: var(--muted); }
-    .step-card ul { font-size: 12px; color: var(--muted); padding-left: 16px; margin-top: 6px; }
-    .step-card ul li { margin-bottom: 3px; }
-
-    .mini-flow { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-    .mini-node { font-size: 11px; padding: 4px 10px; border-radius: 6px; font-weight: 500; white-space: nowrap; }
-    .mini-arrow { color: var(--faint); font-size: 12px; }
-
-    /* ── Callout box ── */
-    .callout {
-      border-radius: 10px; padding: 14px 16px;
-      font-size: 13px; display: flex; gap: 12px; align-items: flex-start;
-      margin-bottom: 14px;
-    }
-    .callout-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
-    .callout.tip  { background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.2); }
-    .callout.warn { background: rgba(245,158,11,.08);  border: 1px solid rgba(245,158,11,.2); }
-    .callout.info { background: rgba(59,130,246,.08);  border: 1px solid rgba(59,130,246,.2); }
-    .callout.danger { background: rgba(236,72,153,.08); border: 1px solid rgba(236,72,153,.2); }
-    .callout strong { display: block; font-size: 13px; font-weight: 600; margin-bottom: 3px; }
-
-    /* ── Connect flow ── */
-    .connect-flow { display: flex; flex-direction: column; align-items: center; gap: 0; }
-    .connect-row { display: flex; align-items: center; gap: 0; width: 100%; justify-content: center; flex-wrap: wrap; }
-    .connect-box {
-      padding: 10px 18px; border-radius: 8px;
-      font-size: 12px; font-weight: 600;
-      border: 1px solid var(--border); background: var(--card);
-      text-align: center; min-width: 120px; margin: 4px;
-    }
-    .connect-h-arrow { width: 30px; height: 2px; background: var(--border); position: relative; flex-shrink: 0; }
-    .connect-h-arrow::after {
-      content: ''; position: absolute; right: -1px; top: 50%; transform: translateY(-50%);
-      border-top: 5px solid transparent; border-bottom: 5px solid transparent;
-      border-left: 7px solid var(--border);
-    }
-    .connect-v-arrow { width: 2px; height: 24px; background: var(--border); position: relative; margin: 0 auto; }
-    .connect-v-arrow::after {
-      content: ''; position: absolute; bottom: -1px; left: 50%; transform: translateX(-50%);
-      border-left: 5px solid transparent; border-right: 5px solid transparent;
-      border-top: 7px solid var(--border);
-    }
-
-    /* ── Tools table ── */
-    .tools-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
-    @media (max-width: 540px) { .tools-grid { grid-template-columns: 1fr; } }
-    .tool-item {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 8px; padding: 10px 12px;
-    }
-    .tool-item .tool-name { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--primary-light); font-weight: 600; }
-    .tool-item .tool-desc { font-size: 11px; color: var(--muted); margin-top: 3px; }
-
-    /* ── Cost table ── */
-    table.cost, table.ref {
-      width: 100%; border-collapse: collapse; font-size: 12px;
-      background: var(--card); border-radius: 10px; overflow: hidden;
-      border: 1px solid var(--border);
-    }
-    table.cost th, table.cost td, table.ref th, table.ref td {
-      padding: 10px 12px; text-align: left;
-      border-bottom: 1px solid var(--border);
-    }
-    table.cost th, table.ref th { background: var(--card-2); font-weight: 600; color: var(--primary-light); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
-    table.cost tr:last-child td, table.ref tr:last-child td { border-bottom: none; }
-    table.cost td.num, table.ref td.num { font-family: 'JetBrains Mono', monospace; color: var(--text); }
-
-    table.ref td:first-child { font-weight: 600; color: var(--text); white-space: nowrap; }
-    table.ref code { font-size: 11px; }
-    .table-wrap { overflow-x: auto; margin-bottom: 14px; }
-
-    /* ── TOC ── */
-    .toc {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 10px; padding: 14px 18px; margin-bottom: 24px;
-    }
-    .toc h4 { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--primary-light); margin-bottom: 8px; }
-    .toc ol { padding-left: 20px; font-size: 13px; color: var(--muted); }
-    .toc ol li { margin-bottom: 4px; }
-    .toc a { text-decoration: none; }
-    .toc a:hover { text-decoration: underline; }
-
-    /* ── Footer ── */
-    .page-footer {
-      text-align: center; padding: 32px 24px;
-      font-size: 12px; color: var(--faint);
-      border-top: 1px solid var(--border); margin-top: 40px;
-    }
-    .page-footer a { color: var(--primary-light); text-decoration: none; }
-    .page-footer a:hover { text-decoration: underline; }
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Pathfinder - Help</title>
+  <link rel="stylesheet" href="pages.css">
+  <script src="theme.js"></script>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 
-<!-- ── Hero ── -->
-<div class="hero">
-  <div class="logo">
-    <div class="logo-icon">🧭</div>
-    <span class="logo-text">Pathfinder</span>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="help.html"><img src="icons/icon48.png" width="28" height="28" alt="">Pathfinder</a>
+    <nav class="site-nav" aria-label="Pages">
+      <a href="help.html" aria-current="page">Help</a>
+      <a href="privacypolicy.html">Privacy policy</a>
+    </nav>
   </div>
-  <h1>How to use <span>Pathfinder</span></h1>
-  <p>Your AI-powered QA engineer. Crawl docs, explore your app, learn flows, and generate &amp; execute tests — from a Chrome side panel or via a Model Context Protocol server.</p>
-</div>
+</header>
 
-<div class="container">
-
-  <!-- ── TOC ── -->
-  <div class="toc">
-    <h4>On this page</h4>
+<div class="layout">
+  <nav class="toc" aria-labelledby="toc-title">
+    <h2 id="toc-title">On this page</h2>
     <ol>
-      <li><a href="#modes">Two ways to use Pathfinder</a></li>
-      <li><a href="#quickstart">Quick start (browser extension)</a></li>
-      <li><a href="#tabs">Tab-by-tab guide</a></li>
-      <li><a href="#reliability">Reliability &amp; debugging features</a></li>
-      <li><a href="#integrations">Export &amp; integrations</a></li>
-      <li><a href="#settings">Complete settings reference</a></li>
-      <li><a href="#advanced">Advanced features</a></li>
-      <li><a href="#mcp">MCP server — for AI agents</a></li>
-      <li><a href="#mcp-tools">Full MCP tool reference</a></li>
-      <li><a href="#cost">Cost &amp; model selection</a></li>
-      <li><a href="#faq">FAQ</a></li>
+      <li><a href="#overview">What Pathfinder is</a></li>
+      <li><a href="#workflow">The workflow</a></li>
+      <li><a href="#tabs">The side panel tabs</a></li>
+      <li><a href="#settings">Settings</a></li>
+      <li><a href="#exploration">How exploration works</a></li>
+      <li><a href="#safety">Safety: read-only by default</a></li>
+      <li><a href="#coverage">What is not covered</a></li>
+      <li><a href="#tests">Test cases and results</a></li>
+      <li><a href="#troubleshooting">Troubleshooting</a></li>
     </ol>
-  </div>
+  </nav>
 
-  <!-- ── Two Modes ── -->
-  <div class="section" id="modes">
-    <h2>Two ways to use Pathfinder</h2>
-    <p style="margin-bottom:18px">Pathfinder ships in two flavors. Use one or both — they share the same engine.</p>
-    <div class="modes">
-      <div class="mode">
-        <h3><span class="mode-emoji">🧩</span> Browser extension</h3>
-        <p>Side-panel UI in Chrome. Install once, point at any web app, click through the tabs. Best for hands-on QA work and ad-hoc exploration.</p>
-        <ul>
-          <li>Visual side panel with tabs</li>
-          <li>Live exploration with screenshots</li>
-          <li>One-click test generation &amp; runs</li>
-          <li>Self-healing selector retries</li>
-          <li>All data stays in your browser</li>
-        </ul>
+  <main id="main">
+    <h1 class="page-title">Pathfinder help</h1>
+    <p class="lead">Pathfinder explores a web app you are already signed in to, learns its user flows, writes test cases, and runs them in your browser.</p>
+    <p class="meta">Describes version 1.7.</p>
+
+    <section id="overview" aria-labelledby="overview-h">
+      <h2 id="overview-h">What Pathfinder is</h2>
+      <p>Pathfinder is a Chrome extension that lives in the side panel. It has no server of its own. It drives your own browser tabs, stores its data in your browser, and calls the AI model you configure.</p>
+      <p>It does four things:</p>
+      <ul>
+        <li><strong>Explores</strong> your app: it visits pages, scans controls and forms, and builds a map of pages and how they link.</li>
+        <li><strong>Learns flows</strong>: it turns that map (and optional documentation) into named user flows.</li>
+        <li><strong>Generates test cases</strong> from those flows, or from one-line descriptions you type.</li>
+        <li><strong>Runs the tests</strong> on the live app, repairs locators that stopped matching where it can, and reports a verdict per test.</li>
+      </ul>
+      <div class="callout callout--note">
+        <p class="callout__title">Sign in first. Pathfinder does not test login.</p>
+        <p>Pathfinder is built for an app you are already logged in to. Sign in yourself in the browser tab, then start Explore. It does not test sign-in or sign-out flows, and while exploring it never clicks controls that look like logout. If the session expires and the app redirects to a login URL, Explore stops following that page, and can try to recover through an execution preset if you chose one.</p>
       </div>
-      <div class="mode">
-        <h3><span class="mode-emoji">🤖</span> MCP server</h3>
-        <p>Standalone Node.js process exposing 20+ tools over the Model Context Protocol. Lets Claude Desktop, Cursor, Cline, or any custom AI agent drive Pathfinder programmatically — no browser required.</p>
-        <ul>
-          <li>Headless Playwright execution</li>
-          <li>MySQL-backed knowledge &amp; results</li>
-          <li>Auth via captured Playwright sessions</li>
-          <li>20+ tools: crawl, explore, run, analyze</li>
-          <li>Designed for agentic workflows</li>
-        </ul>
-      </div>
-    </div>
-  </div>
+      <p>Pathfinder gives you a starting set of tests grounded in the app as it is today. It is not a replacement for a test suite your team maintains, and it does not prove the app is fully tested. See <a href="#coverage">What is not covered</a>.</p>
+    </section>
 
-  <!-- ── Quick Start ── -->
-  <div class="section" id="quickstart">
-    <div class="section-title">Quick Start (Browser extension — 3 steps)</div>
-    <div class="flow">
+    <section id="workflow" aria-labelledby="workflow-h">
+      <h2 id="workflow-h">The workflow</h2>
+      <ol class="steps">
+        <li><strong>Configure an AI model.</strong> Open Settings (AI model) and choose OpenAI, Anthropic, Google, or Chrome built-in (on-device). Enter an API key for the cloud providers and use <strong>Test key</strong>, which lists the models that key can actually call.</li>
+        <li><strong>Sign in to your app</strong> in a normal browser tab and leave that tab on the page where you want to start.</li>
+        <li><strong>Explore.</strong> Open the Explore tab, pick a scope and depth, and start. Chrome asks you to grant Pathfinder access to that site the first time.</li>
+        <li><strong>Learn flows.</strong> In the Flows tab, choose <strong>Learn flows from exploration</strong>.</li>
+        <li><strong>Generate tests</strong> from flows, from the one-line runner, from the detailed builder, or by importing JSON.</li>
+        <li><strong>Run the tests</strong> from the Tests tab and read the verdicts in the Results tab.</li>
+        <li><strong>Export</strong> an HTML report, JUnit XML, JSON, or a Playwright spec.</li>
+      </ol>
+      <p>The Knowledge tab, which crawls your help documentation, is optional. It gives the AI product context but is not needed to explore or run tests.</p>
+    </section>
 
-      <div class="flow-step">
-        <div class="step-num c-purple">1</div>
-        <div class="step-body">
-          <h3>Set up your AI</h3>
-          <p>Click the <strong>⚙ Settings</strong> icon → choose your provider (OpenAI / Anthropic / Google) and paste an API key. Defaults to the latest models — <strong>GPT-5</strong>, <strong>Claude Sonnet 4.6</strong>, or <strong>Gemini 3 Pro</strong>.</p>
-          <div class="mini-flow" style="margin-top:8px">
-            <span class="mini-node c-purple">⚙ Settings</span>
-            <span class="mini-arrow">→</span>
-            <span class="mini-node c-blue">Provider</span>
-            <span class="mini-arrow">→</span>
-            <span class="mini-node c-green">Save key</span>
-          </div>
-        </div>
-      </div>
+    <section id="tabs" aria-labelledby="tabs-h">
+      <h2 id="tabs-h">The side panel tabs</h2>
+      <p>The panel has five tabs. A sixth, Analysis (API coverage, accessibility audit, OpenAPI contract checks), exists in the code but is switched off in this build.</p>
 
-      <div class="flow-arrow"></div>
+      <h3 id="tab-knowledge">Knowledge</h3>
+      <p>Optional. Enter a <strong>help documentation URL</strong> and press <strong>Crawl</strong>. Pathfinder fetches the pages, splits the text into chunks, computes embeddings, and stores them locally so later AI steps can look up product context. Re-crawls skip pages whose content has not changed.</p>
+      <ul>
+        <li><strong>Render JavaScript</strong> opens pages in a real tab. Use it for documentation sites that render in the browser and for pages behind a login, which then use your current session. It is slower.</li>
+        <li>The crawl is capped by <em>Max crawl pages</em> in Settings (default 100).</li>
+        <li>Once documents exist you can search the index, and export or import the knowledge base as JSON.</li>
+        <li>Embeddings are either computed on your device or by the provider's embedding API. See Settings.</li>
+      </ul>
 
-      <div class="flow-step">
-        <div class="step-num c-blue">2</div>
-        <div class="step-body">
-          <h3>Crawl your documentation</h3>
-          <p>Go to the <strong>Knowledge</strong> tab → paste your help/docs URL → click <strong>Crawl</strong>. Pathfinder reads every page, embeds the content, and builds a vector knowledge base used to ground test generation.</p>
-        </div>
-      </div>
+      <h3 id="tab-explore">Explore</h3>
+      <p>Maps the app. Choose a scope:</p>
+      <ul>
+        <li><strong>This page only</strong>: scan the current tab's page, including its tabs and modals, without following links.</li>
+        <li><strong>From here outward</strong>: start at the current tab and follow links up to the chosen depth (1 to 5).</li>
+        <li><strong>Whole app</strong>: start at the app's landing page and follow links up to the chosen depth.</li>
+      </ul>
+      <p>Under <strong>Advanced options</strong>:</p>
+      <ul>
+        <li><strong>Submit forms (writes to app)</strong> is off by default. When on, the explorer fills and submits forms with test data. Use it only on a sandbox account. See <a href="#safety">Safety</a>.</li>
+        <li><strong>Re-scan everything</strong> revisits pages already mapped and removes pages that are no longer reachable. A snapshot of the map is saved first. When off, only newly found pages are added.</li>
+      </ul>
+      <p>While running, the panel shows pages visited, elements found, and links recorded. A finished run reports coverage and any warnings. You can export or import the exploration graph, delete it, and restore from automatic snapshots (the last 10 are kept). Deleting exploration data does not touch the knowledge base, tests or results.</p>
+      <p>Explore opens its own background tab(s) so the tab you are using stays free.</p>
 
-      <div class="flow-arrow"></div>
+      <h3 id="tab-flows">Flows</h3>
+      <p><strong>Learn flows from exploration</strong> (or <strong>Re-learn flows</strong>) asks the AI to extract user workflows from the map and any crawled documentation. Each flow records how well it is supported:</p>
+      <ul>
+        <li><strong>Observed</strong>: its steps match actions the explorer actually performed.</li>
+        <li><strong>Documented</strong>: its expectations are backed by retrieved documentation.</li>
+        <li><strong>Replay-validated</strong>: a test generated from it was run and passed. This lapses if the flow is later re-learned in a different shape.</li>
+      </ul>
+      <p>A flow that a re-learn no longer produces is marked stale rather than deleted. Generate tests for one flow, for the selected flows, or for all flows.</p>
 
-      <div class="flow-step">
-        <div class="step-num c-green">3</div>
-        <div class="step-body">
-          <h3>Explore → Learn flows → Generate &amp; run tests</h3>
-          <p>Open the page you want to test → <strong>Explore</strong> tab → <strong>Start Exploration</strong>. AI navigates your app and builds a page graph. Then <strong>Learn Flows from Exploration</strong> extracts user journeys. Finally, <strong>Generate</strong> in the Tests tab to write executable cases.</p>
-        </div>
-      </div>
+      <h3 id="tab-tests">Tests</h3>
+      <ul>
+        <li><strong>One-line runner</strong>: type one test description per line, optionally set a start URL and notes, then <strong>Preview expansion</strong>, <strong>Save as tests</strong>, or <strong>Expand and run</strong>. Each line is expanded into steps using the explored map.</li>
+        <li><strong>Detailed test builder</strong>: a title, type, steps and notes for a test you want to write by hand.</li>
+        <li><strong>Import tests from JSON</strong>: paste or upload a file. Each test is validated and enriched by the AI.</li>
+        <li><strong>Run selected</strong>, <strong>Rerun failed</strong> and <strong>Rerun all</strong> run the suite. The row menu has <strong>Check stability</strong> (runs the test 3 times and quarantines it if the outcome changes), <strong>Regenerate steps</strong>, and <strong>Delete test</strong>.</li>
+        <li>An expanded test can have a data set attached: paste CSV, and use the column names as <code>{{column_name}}</code> in step values. The test runs once per row.</li>
+        <li>Under each step you can see the <strong>locator captured during exploration</strong> that the step is pinned to. Only selectors the explorer actually observed are stored this way, so a locator invented by the model does not appear.</li>
+      </ul>
 
-    </div>
-  </div>
+      <h3 id="tab-results">Results</h3>
+      <p>Three views: <strong>Results</strong> (verdict, steps, errors, screenshots), <strong>Timeline</strong> (step-by-step execution), and <strong>Trends</strong>. A failed test offers <strong>Resume here</strong>, which re-runs from the failing step without replaying the earlier steps; skipped steps are recorded as skipped. The <strong>Export</strong> menu offers an HTML report, JUnit XML, a JSON report, a Playwright spec, a testability report (elements without stable test ids), and a screen recording when one was captured. See <a href="#tests">Test cases and results</a> for verdicts.</p>
+    </section>
 
-  <!-- ── How it connects ── -->
-  <div class="section">
-    <div class="section-title">How the pieces connect</div>
-    <div class="callout info">
-      <div class="callout-icon">💡</div>
-      <div>
-        <strong>Pipeline thinking</strong>
-        Knowledge crawl + app exploration → flow extraction → test generation → execution → results. Each tab is one stage. Most stages can be exported and re-imported, so you can crawl in one environment and run tests in another.
-      </div>
-    </div>
+    <section id="settings" aria-labelledby="settings-h">
+      <h2 id="settings-h">Settings</h2>
+      <h3>AI model</h3>
+      <ul>
+        <li><strong>Provider</strong>: OpenAI, Anthropic, Google, or <strong>Chrome built-in</strong> (Gemini Nano, runs on your device).</li>
+        <li><strong>API key and model</strong>: <strong>Test key</strong> lists the models the key can call. A model you pick that the key cannot call is marked "not available to this key".</li>
+        <li><strong>Chrome built-in</strong> needs desktop Chrome 138 or later, 22 GB of free disk, and either a GPU with more than 4 GB of VRAM or 16 GB of RAM with 4 or more CPU cores. The model downloads once, from a button in Settings. It is much smaller than the cloud models: prompts that exceed its context window are trimmed, and planning quality is lower.</li>
+        <li><strong>Embeddings and image descriptions</strong> (collapsed): choose <em>Local</em> (all-MiniLM-L6-v2, 384 dimensions, a one-time download of about 23 MB, no API key) or the provider's embedding API. Anthropic has no embedding API. Switching between them changes vector size, so clear data and re-crawl after switching. <em>Describe images (vision AI)</em> sends images found while crawling to the model, which costs extra.</li>
+      </ul>
 
-    <div class="connect-flow">
-      <div class="connect-row">
-        <div class="connect-box" style="border-color:#7c3aed;color:#a78bfa">📚 Docs</div>
-        <div class="connect-h-arrow"></div>
-        <div class="connect-box" style="border-color:#3b82f6;color:#60a5fa">🌐 Knowledge</div>
-        <div class="connect-h-arrow"></div>
-        <div class="connect-box" style="border-color:#f59e0b;color:#fbbf24">🔍 Explore</div>
-      </div>
-      <div class="connect-v-arrow" style="align-self:flex-end;margin-right:60px"></div>
-      <div class="connect-row" style="justify-content:flex-end;padding-right:60px">
-        <div class="connect-box" style="border-color:#10b981;color:#34d399">✅ Results</div>
-        <div class="connect-h-arrow" style="transform:rotate(180deg)"></div>
-        <div class="connect-box" style="border-color:#ec4899;color:#f472b6">🧪 Tests</div>
-        <div class="connect-h-arrow" style="transform:rotate(180deg)"></div>
-        <div class="connect-box" style="border-color:#8b5cf6;color:#c4b5fd">📋 Flows</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ── Tab guide ── -->
-  <div class="section" id="tabs">
-    <div class="section-title">Tab-by-tab guide</div>
-    <div class="steps-grid">
-
-      <div class="step-card">
-        <div class="tab-badge c-blue">📚 Knowledge</div>
-        <h3>Build your RAG knowledge base</h3>
-        <p>Paste the root URL of your help site or docs. Pathfinder crawls every linked page, extracts text, and stores embeddings.</p>
-        <ul>
-          <li>Up to 1,500 pages per crawl</li>
-          <li>Re-crawl is incremental — unchanged pages skipped via content hash</li>
-          <li>IVF vector index for fast similarity search</li>
-          <li>Export &amp; import the KB for sharing</li>
-          <li>Optional local embeddings (free, on-device MiniLM)</li>
-        </ul>
+      <h3>Test generation</h3>
+      <p><strong>Personality</strong> sets the emphasis of generated tests: Balanced (default), Happy Path Validator, Aggressive Edge-Case Finder, Security-Focused Tester, or Custom with your own instructions.</p>
+      <h4>Advanced</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Setting</th><th scope="col">What it does</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">AI-guided exploration</th><td>On by default. The AI ranks which elements to explore on each page, at about one extra AI call per page, for a better map.</td></tr>
+            <tr><th scope="row">Planning mode</th><td><strong>Auto</strong> (default) plans interactively first and falls back to single-shot on retry. <strong>Interactive</strong> walks the live app step by step, performing each action and observing the result before choosing the next, up to 20 steps. <strong>Single-shot</strong> writes all steps from one page snapshot and is the fastest.</td></tr>
+            <tr><th scope="row">Indexed element selection <span class="badge">Experimental</span></th><td>Off by default. During interactive planning, the AI picks elements by number from a scanned list instead of writing CSS selectors, so it cannot invent a selector. The saved plan still stores real selectors. It has no effect in single-shot mode.</td></tr>
+            <tr><th scope="row">Max crawl pages</th><td>5 to 1500, default 100. Caps pages for both Knowledge crawls and Explore.</td></tr>
+            <tr><th scope="row">Explore depth</th><td>1 to 10, default 5. The Explore tab's own depth control (1 to 5) overrides it for a run.</td></tr>
+            <tr><th scope="row">Test concurrency</th><td>1 (sequential, default) to 4. Each parallel test runs in its own tab.</td></tr>
+            <tr><th scope="row">Retain API response bodies <span class="badge badge--warn">debug</span></th><td>Off by default. Keeps redacted response bodies for 24 hours to explain contract findings. Never exported. Turning it off deletes them.</td></tr>
+          </tbody>
+        </table>
       </div>
 
-      <div class="step-card">
-        <div class="tab-badge c-amber">🔍 Explore</div>
-        <h3>Map your app autonomously</h3>
-        <p>Set depth (1–5), or flip on <strong>Single page only</strong> to scan just the active tab URL. Hit <strong>Start Exploration</strong>. Pathfinder clicks visible elements, opens modals, captures forms, fields, wizards, data tables, API calls, and accessibility issues.</p>
-        <ul>
-          <li><strong>Single page only</strong> toggle — scope to current URL, no link following</li>
-          <li>Up to 1,500 elements detected, 75 click targets per page</li>
-          <li>6-minute per-page time budget</li>
-          <li>Walks shadow DOM &amp; same-origin iframes</li>
-          <li>Auth-wall detection — aborts if session expires mid-run</li>
-          <li>Export &amp; import the page graph</li>
-        </ul>
+      <h3>Privacy and data</h3>
+      <ul>
+        <li><strong>Redact personal data before AI calls</strong> (on by default): emails, card numbers, phone numbers, US SSNs and API tokens are replaced with placeholders before text goes to the AI provider, and restored in its reply. Names, addresses and screenshots are not redacted.</li>
+        <li><strong>Forget the API key when the browser closes</strong>: keeps the key in memory only.</li>
+        <li><strong>Custom API endpoint</strong>: route AI calls through your organisation's gateway. It must be https (http is accepted only for localhost). If the gateway adds the key itself, leave the key field empty.</li>
+        <li><strong>Screenshot and recording storage cap</strong> in MB (default 200). After each run the oldest results lose their screenshots and recordings until the total fits. Verdicts, steps and errors are kept.</li>
+      </ul>
+      <p>The <a href="privacypolicy.html">privacy policy</a> lists exactly what is sent and stored.</p>
+
+      <h3>Execution</h3>
+      <ul>
+        <li><strong>Execution presets</strong> are reusable run contexts: a name, persona, default start URL, whether an authenticated session is required, setup steps and notes, and optional checks for session state (an auth check URL, a logged-in selector, a logout selector). Pathfinder no longer copies your browser's cookies into presets; capturing a session was removed.</li>
+        <li><strong>Notifications</strong>: an optional webhook that receives a JSON summary after each test, at the end of a suite, or both. Use <strong>Test</strong> to send a sample.</li>
+      </ul>
+
+      <h3>Danger zone</h3>
+      <p><strong>Clear all data</strong> removes the crawled knowledge, vectors, flows, test cases, results, execution plans, exploration graph, test runs and graph snapshots. It does not remove your settings, execution presets, or other items listed in the privacy policy.</p>
+    </section>
+
+    <section id="exploration" aria-labelledby="exploration-h">
+      <h2 id="exploration-h">How exploration works</h2>
+      <p>For each page, Pathfinder scans the controls and forms, then clicks the controls it judges safe, and records what each click leads to. It also:</p>
+      <ul>
+        <li><strong>Probes search fields</strong>: it types a query into each search or filter box, records whether the page filters a list, shows "no results" or navigates, then clears the field. This works in read-only runs because a search issues reads.</li>
+        <li><strong>Finds row actions that only appear on hover</strong>, by hovering the row first.</li>
+        <li><strong>Clicks sortable column headers</strong>, which often have no button inside them.</li>
+        <li><strong>Opens combobox and dropdown controls</strong> (including selects built from a custom trigger) and clicks what they reveal.</li>
+        <li><strong>Scans same-origin iframes.</strong></li>
+        <li><strong>Separates the app shell</strong>: a control that repeats on most pages, such as a global top-bar search, is treated as part of the shell and not as a field of every page, so generated tests are not written against the wrong page.</li>
+      </ul>
+      <p><strong>Limits per page.</strong> A page gets a time budget sized to its number of click targets: at least 4 minutes and at most 15 (it starts from about 2 seconds per target and adjusts to how slow the page actually is, with up to 300 targets per page). A single click that does not settle within 20 seconds is abandoned. Pages with the same URL pattern, such as many detail pages from one template, are sampled rather than all visited. The run stops at <em>Max crawl pages</em>. If a page runs out of budget, the run adds a warning that says how many targets were not tried, and the page is not recorded as fully explored. Unnamed buttons inside data rows are not clicked either, and are reported.</p>
+    </section>
+
+    <section id="safety" aria-labelledby="safety-h">
+      <h2 id="safety-h">Safety: read-only by default</h2>
+      <p>Exploration is read-only unless you turn on <strong>Submit forms</strong>. This is enforced on the network, not just by avoiding buttons.</p>
+      <ul>
+        <li><strong>Writes are blocked in the browser.</strong> While a run is active, Pathfinder intercepts every request in the tab through the Chrome debugger. POST, PUT, PATCH and DELETE requests are aborted before they leave the browser.</li>
+        <li><strong>GraphQL queries are treated as reads.</strong> A POST whose body is plain JSON containing only <code>query</code> operations is allowed. Anything that contains a mutation or subscription is blocked. A body that cannot be read in full is blocked, including persisted-query hashes sent without the query text.</li>
+        <li><strong>Plain JSON POSTs are blocked</strong>, even if the endpoint is really a read, because Pathfinder cannot tell.</li>
+        <li><strong>Requests are scoped to your app's origin.</strong> Navigating the tab to another origin is refused, and so is writing to another origin. Passive cross-origin reads that the page makes for itself, such as fonts and CDN assets, are allowed.</li>
+        <li><strong>Destructive controls are skipped.</strong> The explorer does not click controls that look like delete, remove, or similar. It reads the control's visible text, accessible name, title, icon class (for example a trash icon), and, as a precaution, treats an unnamed button inside a data row as unsafe.</li>
+        <li><strong>Logout and session-ending controls are never clicked</strong>, including links to logout URLs and controls such as "switch account" or "lock screen".</li>
+        <li><strong>Write attempts are recorded.</strong> When a click triggers a write request, the endpoint is recorded against that control, so test generation treats it as a mutation instead of a harmless click.</li>
+      </ul>
+      <div class="callout callout--warn">
+        <p class="callout__title">Submit forms changes the app</p>
+        <p>With <strong>Submit forms</strong> on, writes are allowed for that exploration and the explorer submits forms with generated test data. Use a sandbox account or a non-production environment.</p>
       </div>
+      <p><strong>Test runs are also read-only at the network.</strong> Tests started from the side panel do not enable writes, so a step that submits a form will have its write request blocked. When the page then reports success while the server was never called, the result is flagged <span class="badge badge--warn">NEEDS_REVIEW</span>. Interactive planning (described under Settings) clicks and types on the page while it works out the steps; it runs inside the same test run, so the same read-only rule blocks its write requests.</p>
+    </section>
 
-      <div class="step-card">
-        <div class="tab-badge" style="background:rgba(139,92,246,.15);color:#c4b5fd">📋 Flows</div>
-        <h3>AI-learned user journeys</h3>
-        <p>After exploring, click <strong>Learn Flows from Exploration</strong>. Pathfinder partitions the graph by sub-app (e.g. <code>/admin</code> vs <code>/learner</code>), runs LLM extraction in parallel, and merges the results.</p>
-        <ul>
-          <li>Hard guarantee: <strong>≥ 2 flows per page</strong>, no page missed</li>
-          <li>Auto-generated coverage fillers for under-represented pages</li>
-          <li>Multi-step wizard awareness (Next Step / Continue)</li>
-          <li>Bulk select + <strong>Generate (N)</strong> or <strong>Generate All</strong></li>
-          <li>Bulk delete (selected or all)</li>
-        </ul>
+    <section id="coverage" aria-labelledby="coverage-h">
+      <h2 id="coverage-h">What is not covered</h2>
+      <ul>
+        <li><strong>Cross-origin iframes are not scanned.</strong> A sign-in or payment step in a third-party iframe is reported as unsupported coverage, not as mapped. Same-origin iframes are scanned.</li>
+        <li><strong>Canvas-based interfaces are not covered.</strong> Pathfinder works from the DOM, so content drawn on a canvas has no elements to find or click.</li>
+        <li><strong>Login and logout flows are not tested</strong>, by design.</li>
+        <li><strong>Pages the explorer never reached</strong> are listed as untested paths. They are not counted as covered.</li>
+        <li><strong>Writes are not exercised</strong> unless you turned on Submit forms for exploration.</li>
+        <li><strong>The on-device Chrome model is untested for quality.</strong> No measurement in this project covers test quality with Gemini Nano.</li>
+      </ul>
+      <p>Coverage figures from exploration are reported separately: the share of discovered pages that were mapped, the same weighted by risk (forms, sensitive fields, observed write endpoints, auth-gated pages), the untested paths, and the unsupported ones. The coverage ratio is relative to what was discovered, so an explorer that finds one page and maps it scores 100%. It is not test coverage.</p>
+    </section>
+
+    <section id="tests" aria-labelledby="tests-h">
+      <h2 id="tests-h">Test cases and results</h2>
+      <h3>Generating and planning</h3>
+      <p>A generated test has a title, a start URL, a list of steps in plain language, and for each step the locator captured during exploration where one exists. Before a test runs, the steps are turned into executable actions by planning (see Planning mode). The plan is cached so later runs do not need the AI again, unless a step has to be re-planned.</p>
+
+      <h3>Running and self-healing</h3>
+      <p>A failing test gets up to three attempts: the original plan, the same plan with doubled step timeouts, then a fresh plan. When a locator no longer matches, Pathfinder tries to repair it in order: similar elements in the DOM, selectors built from stable attributes, an AI-proposed selector, and, if a screenshot was captured at the moment of failure, a vision-based proposal. A repaired locator must resolve to a real element on the page. Every repair is recorded and shown in the result.</p>
+      <p>Before each test, Pathfinder clears the app's <code>localStorage</code> and <code>sessionStorage</code> entries so one test does not leak state into the next. Keys whose names look like tokens, auth, session ids, refresh or JWT values are kept so you stay signed in, and cookies are not cleared. If your app stores something you need under another key name, expect it to be reset between tests.</p>
+
+      <h3>Verdicts</h3>
+      <p>Each result has one verdict, used the same way in the panel and in exports.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Verdict</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><span class="badge badge--ok">PASS</span></th><td>Every step passed, there is no high-severity finding, and fewer than two distinct locators were repaired.</td></tr>
+            <tr><th scope="row"><span class="badge badge--warn">NEEDS_REVIEW</span></th><td>The test passed, but something weakens the pass: a high-severity finding (for example the UI reported success while the server was never called), or two or more distinct repaired locators. The reason is shown with it. It is not a soft failure.</td></tr>
+            <tr><th scope="row"><span class="badge badge--bad">FAIL</span></th><td>A step failed, a generated assertion failed, or execution errored.</td></tr>
+          </tbody>
+        </table>
       </div>
+      <p>A test that is still running has no verdict yet.</p>
 
-      <div class="step-card">
-        <div class="tab-badge c-pink">🧪 Tests</div>
-        <h3>Generate &amp; run test cases</h3>
-        <p>Click <strong>Generate</strong> on any flow. AI writes positive, negative &amp; edge-case tests grounded in observed form fields. Constraint-based boundary tests (max-length+1, required-empty, format violations) are added deterministically.</p>
-        <ul>
-          <li>Planning modes — pre-plan or live interactive replan</li>
-          <li>Test personalities — 6 presets plus your own custom prompt</li>
-          <li>Self-healing selectors with retry &amp; replan</li>
-          <li>One-line tests — paste &amp; expand manual checks</li>
-          <li>CSV bulk import / export</li>
-          <li><strong>Attach a data set</strong> — run one test once per CSV row</li>
-          <li><strong>Stability check</strong> — run N times to catch flaky tests</li>
-        </ul>
-      </div>
+      <h3>Exports</h3>
+      <p><strong>Playwright spec</strong> produces runnable code. Steps and assertions it cannot represent are listed after the export so you can check them by hand, and are not silently dropped. <strong>JUnit XML</strong> is for CI test reporters. The <strong>HTML report</strong> is a shareable page with every step. The <strong>JSON report</strong> holds the raw results.</p>
+    </section>
 
-      <div class="step-card">
-        <div class="tab-badge c-green">📊 Results</div>
-        <h3>Pass / fail with evidence</h3>
-        <p>Per-step status, screenshots on failure, healing attempts, network requests, and full error messages.</p>
-        <ul>
-          <li>Step-by-step trace with timing</li>
-          <li>Screenshots on failure, plus screen recordings</li>
-          <li>Export JSON, HTML, JUnit XML, or <strong>Playwright <code>.spec.ts</code></strong></li>
-          <li><strong>Resume from any step</strong> instead of replaying the whole test</li>
-          <li>Slack / Linear / Jira webhook integrations</li>
-        </ul>
-      </div>
+    <section id="troubleshooting" aria-labelledby="troubleshooting-h">
+      <h2 id="troubleshooting-h">Troubleshooting</h2>
 
-      <div class="step-card">
-        <div class="tab-badge c-purple">⚙ Settings</div>
-        <h3>Provider, models, behavior</h3>
-        <ul>
-          <li><strong>AI Provider</strong> — OpenAI, Anthropic, Google AI, or <strong>Chrome built-in</strong> (Gemini Nano on your device: free and offline, no key; needs desktop Chrome 138+, 22 GB free disk and a capable GPU or 16 GB RAM; smaller model, so review generated tests more closely)</li>
-          <li><strong>Test key &amp; load models</strong> — verifies the key and lists the models it can call</li>
-          <li><strong>Model / Embedding Model</strong> — picked from that verified list</li>
-          <li><strong>Agent mode</strong> — AI-ranked clicks during explore</li>
-          <li><strong>Planning mode</strong> — auto / single-shot / interactive</li>
-          <li><strong>Test concurrency</strong>, <strong>Explore depth</strong>, <strong>Max crawl pages</strong></li>
-          <li><strong>Webhook</strong> integration</li>
-        </ul>
-        <p style="margin-top:8px;font-size:12px;color:var(--muted)">Every field is documented in the <a href="#settings" style="color:var(--primary-light)">settings reference</a> below.</p>
-      </div>
+      <h3>Explore stays on a spinner or maps an empty page</h3>
+      <p>The page may be waiting for data that Pathfinder blocked. Because writes are blocked, an app that loads its data through a POST request that is not a GraphQL query, such as a JSON search or list endpoint, or a persisted-query hash, never gets its response and keeps showing its loading state. Pathfinder cannot tell those POSTs apart from real writes.</p>
+      <ul>
+        <li>Check the warnings on the finished run. If the app's own scripts or stylesheets were blocked, the run says the app may not have loaded.</li>
+        <li>Pages that show a spinner are reported with whatever rendered. Treat them as partly mapped.</li>
+        <li>If the app only works with these POSTs and you are on a sandbox account, <strong>Submit forms</strong> lifts the write block for that run. It lifts it for every write, so do not use it on real data.</li>
+        <li>Also confirm you are still signed in. A redirect to a login URL ends exploration of that page.</li>
+      </ul>
 
-      <div class="step-card">
-        <div class="tab-badge" style="background:rgba(124,58,237,.15);color:#a78bfa">🧱 Execution Presets</div>
-        <h3>Reusable run profiles</h3>
-        <p>Save named presets bundling planning mode, target origin, headers, and storage state. Apply a preset before "Run All" to switch between staging / prod / sandbox in one click.</p>
-      </div>
+      <h3>"Model not available" or a 403 from the AI provider</h3>
+      <p>The key is valid but its project is not enabled for the model you chose. Open Settings, press <strong>Test key</strong> to list the models the key can call, pick one of those, or enable the model for that project in the provider's console. Models marked "not available to this key" in the list are the ones the check did not find.</p>
 
-    </div>
-  </div>
+      <h3>The panel or a run misbehaves after the extension updated</h3>
+      <p>Chrome does not refresh tabs that were already open when an extension updates. Reload the extension on <code>chrome://extensions</code>, then reload the tab with your app and reopen the side panel. If a tab still reports that the extension context is invalid, close it and open a new one.</p>
 
-  <!-- ── Reliability & debugging ── -->
-  <div class="section" id="reliability">
-    <div class="section-title">Reliability &amp; debugging features</div>
-    <p style="margin-bottom:18px">Five features that exist for one reason: a test suite you cannot trust is worse than no suite at all. Each one targets a specific way UI tests waste your time.</p>
+      <h3>Chrome shows "Pathfinder started debugging this browser"</h3>
+      <p>Expected. Pathfinder uses the Chrome debugger to attach to the tab it is exploring or testing, to dispatch real input events and to block write requests. The banner goes away when the run ends. Cancelling the banner detaches the debugger from the tab and interrupts the run.</p>
 
-    <div class="steps-grid">
+      <h3>Pathfinder asks for site access</h3>
+      <p>Site access is requested per app, the first time you explore, crawl or run tests against it. Pathfinder holds no standing access to every site. Grant access for the origin you are testing.</p>
 
-      <div class="step-card">
-        <div class="tab-badge c-green">🩹 Self-healing selectors</div>
-        <h3>Four tiers, cheapest first</h3>
-        <p>When a step cannot find its element, Pathfinder tries to repair the selector instead of failing:</p>
-        <ul>
-          <li><strong>1. Alternatives</strong> — other selectors generated for the same element</li>
-          <li><strong>2. Similarity</strong> — nearest match in the current DOM by role, text and position</li>
-          <li><strong>3. AI</strong> — the model proposes a selector from the live DOM</li>
-          <li><strong>4. Vision</strong> — the model reads the failure <em>screenshot</em></li>
-        </ul>
-        <p style="margin-top:8px">The vision tier only runs when a screenshot exists and the three cheaper tiers have failed, so it costs nothing on a normal run. It is what rescues icon-only buttons and canvas widgets that have no useful DOM text. Every heal is recorded on the result with the tier that fixed it.</p>
-      </div>
+      <h3>The on-device model is unavailable</h3>
+      <p>The Chrome built-in provider shows why in Settings. Check the requirements under <a href="#settings">Settings</a>. If the machine does not meet them, use a cloud provider.</p>
 
-      <div class="step-card">
-        <div class="tab-badge c-amber">🔁 Stability check</div>
-        <h3>Catch a flaky test before it costs you a morning</h3>
-        <p><strong>How to use it:</strong> click the <strong>repeat icon</strong> on any test row in the Tests tab. The test runs three times back to back.</p>
-        <ul>
-          <li><strong>Stable</strong> — every attempt passed</li>
-          <li><strong>Unstable</strong> — mixed results → the test is <strong>quarantined</strong> and skipped by "Run all"</li>
-          <li><strong>Failing</strong> — every attempt failed → <em>not</em> quarantined</li>
-        </ul>
-        <p style="margin-top:8px">The last distinction matters: a test that always fails is a real bug report, and hiding it would be the wrong call. Only genuinely non-deterministic tests get quarantined. Clear the badge on the row to bring a test back into normal runs.</p>
-      </div>
-
-      <div class="step-card">
-        <div class="tab-badge c-blue">⏭ Resume from step</div>
-        <h3>Stop replaying the first 27 steps</h3>
-        <p><strong>How to use it:</strong> open a failed result. The failure banner offers <strong>Resume from step N</strong>, and every row in the execution timeline has its own resume button — so you can bisect a long flow instead of only retrying the failure point.</p>
-        <ul>
-          <li>Skipped steps are recorded as <strong>skipped</strong>, never as passed</li>
-          <li>Resuming past a step that captured a value fails with a clear message rather than typing a literal <code>{{placeholder}}</code></li>
-        </ul>
-      </div>
-
-      <div class="step-card">
-        <div class="tab-badge c-pink">🧮 Data-driven runs</div>
-        <h3>One test, many rows</h3>
-        <p><strong>How to use it:</strong> expand a test in the Tests tab and paste CSV into <strong>Attach data set</strong>. The header row names the variables; reference them in any step value as <code>{{column_name}}</code>.</p>
-        <pre><code>email,password,expect
-alice@acme.com,hunter2,success
-bad@acme.com,wrong,error</code></pre>
-        <ul>
-          <li>One result per row, each labelled with its row</li>
-          <li>Column names must be valid identifiers; <code>loop_index</code> and <code>loop_iteration</code> are reserved</li>
-          <li>Parse errors list <em>every</em> problem with its line number — you fix the file once, not five times</li>
-        </ul>
-      </div>
-
-      <div class="step-card">
-        <div class="tab-badge c-purple">🧱 Build-hash guard</div>
-        <h3>Selectors that survive a deploy</h3>
-        <p>CSS-in-JS frameworks generate class names that change on every build — <code>sc-1e593sq-0</code>, <code>css-1x2y3z</code>, <code>Button_root__a1b2c</code>, <code>jss42</code>. A selector built on one is guaranteed to break at the next deploy.</p>
-        <p style="margin-top:8px">Pathfinder rejects them at three points: when generating a selector, when healing one, and in the prompts the model is given. Nothing to configure. The <strong>testability report</strong> flags any element that has <em>only</em> a hashed class as a gap that <em>will</em> break, and sorts those to the top — that is your list of elements to give a <code>data-testid</code>.</p>
-      </div>
-
-    </div>
-  </div>
-
-  <!-- ── Exports & integrations ── -->
-  <div class="section" id="integrations">
-    <div class="section-title">Export &amp; integrations</div>
-    <p style="margin-bottom:18px">Everything Pathfinder produces can leave the browser. Exports live on the <strong>Results</strong> tab toolbar.</p>
-
-    <div class="table-wrap">
-    <table class="ref">
-      <thead>
-        <tr><th>Export</th><th>What you get</th><th>Use it for</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>JSON</td><td>Full result objects — steps, timings, healing attempts, network</td><td>Custom dashboards, archival</td></tr>
-        <tr><td>HTML report</td><td>Self-contained page with per-step evidence</td><td>Sharing a run with someone who has no extension</td></tr>
-        <tr><td>JUnit XML</td><td>Standard CI test-report format</td><td>Jenkins, GitLab CI, GitHub Actions test summaries</td></tr>
-        <tr><td>Playwright</td><td>A real <code>.spec.ts</code> file</td><td>Checking tests into your repo and running them in CI</td></tr>
-        <tr><td>Screen recording</td><td>Video of the run</td><td>Bug reports, reproducing a race</td></tr>
-      </tbody>
-    </table>
-    </div>
-
-    <div class="callout tip">
-      <div class="callout-icon">🎭</div>
-      <div>
-        <strong>Playwright export — how to use it</strong>
-        Run your tests, then click <strong>Playwright</strong> on the Results toolbar. You get a spec built from the steps that <em>actually ran</em> — including any selector that was self-healed mid-run — not from the original plan. Locators map to <code>getByTestId</code>, <code>getByRole</code>, or a CSS locator, following the same preference order the executor uses. No AI is involved, so the same run always produces the same file.
-      </div>
-    </div>
-
-    <div class="callout warn">
-      <div class="callout-icon">⚠️</div>
-      <div>
-        <strong>Dropped items are shown, never hidden</strong>
-        A few things have no Playwright equivalent — API-called / API-status assertions, for example. Rather than silently omitting them, the export lists exactly what was dropped in a banner above the results, so you know what the generated spec does <em>not</em> check.
-      </div>
-    </div>
-
-    <div class="callout info">
-      <div class="callout-icon">🔔</div>
-      <div>
-        <strong>Webhooks</strong>
-        Set a webhook URL and a trigger (<em>every run</em>, <em>on failure only</em>, or <em>off</em>) in Settings. Payloads are formatted for Slack, Linear and Jira.
-      </div>
-    </div>
-  </div>
-
-  <!-- ── Settings reference ── -->
-  <div class="section" id="settings">
-    <div class="section-title">Complete settings reference</div>
-    <p style="margin-bottom:18px">Every setting in the panel, what it changes, and what it defaults to.</p>
-
-    <h3 style="font-size:14px;color:var(--primary-light);margin:8px 0 10px">AI configuration</h3>
-    <div class="table-wrap">
-    <table class="ref">
-      <thead><tr><th>Setting</th><th>What it does</th><th>Default</th></tr></thead>
-      <tbody>
-        <tr><td>AI Provider</td><td>Which API your key belongs to: OpenAI, Anthropic, or Google AI. Switching it resets the model fields and clears the verified model list.</td><td class="num">OpenAI</td></tr>
-        <tr><td>API Key</td><td>Your own key. Stored in <code>chrome.storage.local</code> and sent only to the provider you chose — never to any Pathfinder server, because there isn't one.</td><td class="num">—</td></tr>
-        <tr><td>Test key &amp; load models</td><td>Asks the provider which models this key can call. Doubles as the key test: a provider that returns its catalogue has accepted the credential. Turns the two model fields into dropdowns of exactly what you are entitled to use.</td><td class="num">—</td></tr>
-        <tr><td>Model</td><td>The chat model used for planning, generation and healing. Free text until you test the key, so proxies and preview models still work.</td><td class="num">gpt-5</td></tr>
-        <tr><td>Embedding mode</td><td><strong>Local</strong> runs all-MiniLM-L6-v2 on your machine — free, no key, ~23 MB once. <strong>API</strong> uses your provider's embedding endpoint.</td><td class="num">Local</td></tr>
-        <tr><td>Embedding Model</td><td>Which embedding model to call in API mode. Anthropic has no embedding API — use Local, or OpenAI/Google.</td><td class="num">text-embedding-3-small</td></tr>
-      </tbody>
-    </table>
-    </div>
-
-    <div class="callout warn">
-      <div class="callout-icon">📐</div>
-      <div>
-        <strong>Switching embedding mode invalidates your index</strong>
-        Local vectors are 384-dimensional and API vectors are 1536. If you already crawled with one, clear all data and re-crawl after switching — the two cannot be compared.
-      </div>
-    </div>
-
-    <h3 style="font-size:14px;color:var(--primary-light);margin:18px 0 10px">Exploration &amp; crawling</h3>
-    <div class="table-wrap">
-    <table class="ref">
-      <thead><tr><th>Setting</th><th>What it does</th><th>Default</th></tr></thead>
-      <tbody>
-        <tr><td>AI-Guided Exploration</td><td>Agent mode. The model ranks which elements are worth clicking on each page — one extra AI call per page, noticeably better exploration graphs. Turn it off to explore cheaply.</td><td class="num">On</td></tr>
-        <tr><td>Explore Depth</td><td>How many links deep the crawler follows from the start URL.</td><td class="num">5</td></tr>
-        <tr><td>Max Crawl Pages</td><td>Hard ceiling on pages visited in one crawl — your protection against a site with infinite pagination.</td><td class="num">200</td></tr>
-        <tr><td>Describe Images (Vision AI)</td><td>Sends images found while crawling to a vision model for a text description. Adds AI cost per image, so it is off unless your app's meaning is carried by images.</td><td class="num">Off</td></tr>
-      </tbody>
-    </table>
-    </div>
-
-    <h3 style="font-size:14px;color:var(--primary-light);margin:18px 0 10px">Test generation &amp; execution</h3>
-    <div class="table-wrap">
-    <table class="ref">
-      <thead><tr><th>Setting</th><th>What it does</th><th>Default</th></tr></thead>
-      <tbody>
-        <tr><td>Planning mode</td><td><strong>Auto</strong> tries interactive first and falls back to single-shot on retry. <strong>Interactive</strong> walks the live app step by step before writing the plan — slowest, most accurate. <strong>Single-shot</strong> generates every step from one DOM snapshot — fastest, cheapest.</td><td class="num">Auto</td></tr>
-        <tr><td>Test concurrency</td><td>How many tests run at once, each in its own tab. Raise it for speed; keep it at 1 if your app cannot tolerate parallel sessions. Capped at 4.</td><td class="num">1</td></tr>
-        <tr><td>Test personality</td><td>Biases generation toward a style &mdash; balanced, happy path, aggressive edge, security focused, accessibility first, performance minded, or custom. Each changes temperature, the positive/negative/edge ratio and tests generated per flow. <strong>Custom</strong> takes up to 200 characters of your own instructions; empty custom behaves as balanced.</td><td class="num">Balanced</td></tr>
-        <tr><td>Execution presets</td><td>Named run profiles bundling start URL, persona label, setup steps, authentication checks and whether a logged-in session is required. Apply one before a run to switch between staging / prod / sandbox.</td><td class="num">—</td></tr>
-      </tbody>
-    </table>
-    </div>
-
-    <h3 style="font-size:14px;color:var(--primary-light);margin:18px 0 10px">Integrations &amp; data</h3>
-    <div class="table-wrap">
-    <table class="ref">
-      <thead><tr><th>Setting</th><th>What it does</th><th>Default</th></tr></thead>
-      <tbody>
-        <tr><td>Webhook URL / Trigger</td><td>POST run summaries to Slack, Linear or Jira. Trigger on every run, on failures only, or never.</td><td class="num">Off</td></tr>
-        <tr><td>Retain API response bodies</td><td>Debug aid for contract findings: keeps <em>redacted</em> response bodies for 24 hours so you can see why a check fired. Off by default because retention is a decision, not a convenience — switching it off deletes what was already stored.</td><td class="num">Off</td></tr>
-        <tr><td>Theme</td><td>Dark or light. Toggle with the sun/moon icon in the header.</td><td class="num">Light</td></tr>
-        <tr><td>Clear all data</td><td>Wipes crawled pages, flows and results from this browser. Irreversible, and it does not touch your API key.</td><td class="num">—</td></tr>
-      </tbody>
-    </table>
-    </div>
-
-    <div class="callout tip">
-      <div class="callout-icon">🔐</div>
-      <div>
-        <strong>Where your data lives</strong>
-        Everything is local: settings and knowledge under <code>pathfinder_*</code> in <code>chrome.storage.local</code>, flows and results in the IndexedDB database <code>pathfinder_db</code>. Pathfinder has no backend. The only outbound requests are to the AI provider you chose, the app you are testing, and any integration you configured yourself.
-      </div>
-    </div>
-
-    <div class="callout info">
-      <div class="callout-icon">🔓</div>
-      <div>
-        <strong>Host permissions are asked for, not assumed</strong>
-        The extension ships with no site access. It asks for a specific origin the first time it needs one — the app you are crawling, your AI provider when you test a key. You can review and revoke these any time in <code>chrome://extensions</code>.
-      </div>
-    </div>
-  </div>
-
-  <!-- ── Advanced ── -->
-  <div class="section" id="advanced">
-    <div class="section-title">Advanced features</div>
-
-    <div class="callout tip">
-      <div class="callout-icon">🧭</div>
-      <div>
-        <strong>Single-page exploration</strong>
-        Toggle "Single page only" in Explore to scan just the current tab URL. Useful for capturing a single complex form (e.g. a wizard) without following links across the rest of the app.
-      </div>
-    </div>
-
-    <div class="callout danger">
-      <div class="callout-icon">⚠️</div>
-      <div>
-        <strong>Aggressive / destructive exploration (opt-in)</strong>
-        By default, buttons labelled <em>Delete / Remove / Logout / Cancel subscription</em> are skipped to protect your data. To capture destructive flows on a sandbox account, send <code>includeDangerous: true</code> in the START_EXPLORATION message (or wire a UI toggle if you've added one).
-      </div>
-    </div>
-
-    <div class="callout info">
-      <div class="callout-icon">🔁</div>
-      <div>
-        <strong>Re-explore a single page</strong>
-        On the page graph, click the refresh icon next to any node to re-scan that page only — useful when you've changed a form and want fresh field metadata without re-running the full crawl.
-      </div>
-    </div>
-
-    <div class="callout info">
-      <div class="callout-icon">📦</div>
-      <div>
-        <strong>Export &amp; import everything</strong>
-        Knowledge base, exploration graph, and learned flows can each be exported to JSON and imported back into another browser, environment, or teammate's install. Keys are scoped to <code>pathfinder_*</code> in <code>chrome.storage.local</code>; flows live in IndexedDB <code>pathfinder_db</code>.
-      </div>
-    </div>
-
-    <div class="callout tip">
-      <div class="callout-icon">🛡</div>
-      <div>
-        <strong>Test personalities</strong>
-        Pick <em>Settings &rarr; Test Personality</em> to bias generation toward a style. Each one changes the AI temperature, the positive/negative/edge mix, and how many tests a flow yields: <em>Balanced</em> (default), <em>Happy path</em>, <em>Aggressive edge</em>, <em>Security focused</em>, <em>Accessibility first</em>, <em>Performance minded</em>, or <em>Custom</em> &mdash; up to 200 characters of your own instructions, injected into every generation prompt. Leave Custom empty and generation falls back to Balanced.
-      </div>
-    </div>
-  </div>
-
-  <!-- ── MCP setup ── -->
-  <div class="section" id="mcp">
-    <h2>MCP server — for AI agents</h2>
-    <p style="margin-bottom:14px">The MCP package lets external AI agents call Pathfinder's engine over the Model Context Protocol. It runs as a local Node.js process and exposes 20+ tools.</p>
-
-    <div class="callout info">
-      <div class="callout-icon">🤖</div>
-      <div>
-        <strong>What "MCP" means</strong>
-        Model Context Protocol is an open standard from Anthropic that lets AI agents call tools running on your machine. Once Pathfinder MCP is configured, any MCP-compatible client (Claude Desktop, Cursor, Cline, custom Python/TS agents) can crawl docs, explore apps, run tests, and read results — without you opening a browser.
-      </div>
-    </div>
-
-    <h3 style="font-size:15px;margin:18px 0 8px">1. One-time setup</h3>
-    <pre><code># From the Pathfinder repo root
-cd MCP
-
-# Install Playwright + dependencies
-npm run setup
-
-# Start MySQL (used for KB + results)
-docker run -d \
-  --name pathfinder-mysql \
-  -e MYSQL_ROOT_PASSWORD=pathfinder \
-  -e MYSQL_DATABASE=pathfinder \
-  -e MYSQL_USER=pathfinder \
-  -e MYSQL_PASSWORD=pathfinder \
-  -p 3307:3306 \
-  mysql:8.0
-
-# Configure .env
-cat > .env &lt;&lt;'EOF'
-AI_PROVIDER=anthropic
-ANTHROPIC_API_KEY=sk-ant-...
-MYSQL_HOST=127.0.0.1
-MYSQL_PORT=3307
-MYSQL_USER=pathfinder
-MYSQL_PASSWORD=pathfinder
-MYSQL_DATABASE=pathfinder
-EOF
-
-# Build
-npm run build</code></pre>
-
-    <h3 style="font-size:15px;margin:18px 0 8px">2. Wire up your MCP client</h3>
-
-    <p style="font-size:13px;color:var(--muted);margin-bottom:6px"><strong>Claude Desktop</strong> — edit <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>:</p>
-    <pre><code>{
-  "mcpServers": {
-    "pathfinder": {
-      "command": "node",
-      "args": ["--env-file=.env", "/absolute/path/to/Pathfinder/MCP/dist/index.js"],
-      "cwd": "/absolute/path/to/Pathfinder/MCP"
-    }
-  }
-}</code></pre>
-
-    <p style="font-size:13px;color:var(--muted);margin:14px 0 6px"><strong>Cursor</strong> — Settings → MCP → Add new server, point to the same command.</p>
-    <p style="font-size:13px;color:var(--muted);margin:8px 0 6px"><strong>Cline / custom agents</strong> — register the server in your client's MCP config; it speaks stdio JSON-RPC out of the box.</p>
-
-    <h3 style="font-size:15px;margin:18px 0 8px">3. Try it from your agent</h3>
-    <p style="font-size:13px;color:var(--muted)">Once registered, ask the AI: <em>"Use Pathfinder to crawl https://docs.example.com, then explore https://app.example.com, learn flows, and run smoke tests headless."</em> The agent will chain <code>crawl_knowledge</code> → <code>explore_app</code> → <code>learn_flows</code> → <code>run_one_liners</code> automatically.</p>
-  </div>
-
-  <!-- ── MCP tools reference ── -->
-  <div class="section" id="mcp-tools">
-    <div class="section-title">Full MCP tool reference (20 tools)</div>
-
-    <h3 style="font-size:14px;color:var(--primary-light);margin:8px 0 8px">Test execution</h3>
-    <div class="tools-grid">
-      <div class="tool-item">
-        <div class="tool-name">run_one_liners</div>
-        <div class="tool-desc">Expand and execute one-liner test descriptions against a target app. Returns HTML report.</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">run_csv</div>
-        <div class="tool-desc">Run or expand tests from CSV (one per line, or with title/type/context/start_url headers).</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">expand_tests</div>
-        <div class="tool-desc">Expand one-liners into detailed steps without executing.</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">cancel_operation</div>
-        <div class="tool-desc">Cancel an ongoing crawl, explore, run, or all of them.</div>
-      </div>
-    </div>
-
-    <h3 style="font-size:14px;color:var(--primary-light);margin:18px 0 8px">Knowledge base</h3>
-    <div class="tools-grid">
-      <div class="tool-item">
-        <div class="tool-name">crawl_knowledge</div>
-        <div class="tool-desc">Crawl a docs site (depth + max_pages) into the RAG knowledge base.</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">export_knowledge</div>
-        <div class="tool-desc">Export the KB as JSON (file_path or inline).</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">import_knowledge</div>
-        <div class="tool-desc">Replace the current KB with a previously exported snapshot.</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">clear_knowledge</div>
-        <div class="tool-desc">Wipe the KB. Use before re-crawling or switching projects.</div>
-      </div>
-    </div>
-
-    <h3 style="font-size:14px;color:var(--primary-light);margin:18px 0 8px">App exploration</h3>
-    <div class="tools-grid">
-      <div class="tool-item">
-        <div class="tool-name">explore_app</div>
-        <div class="tool-desc">Headless Playwright explore — maps pages, forms, modals, navigation. Supports storage_state_path for auth.</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">export_explore</div>
-        <div class="tool-desc">Export the page interaction graph as JSON.</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">import_explore</div>
-        <div class="tool-desc">Import a previously exported graph — run tests against any environment using exploration from another.</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">clear_explore</div>
-        <div class="tool-desc">Wipe the exploration graph.</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">get_graph</div>
-        <div class="tool-desc">Return the current graph in human-readable format.</div>
-      </div>
-    </div>
-
-    <h3 style="font-size:14px;color:var(--primary-light);margin:18px 0 8px">Flows &amp; results</h3>
-    <div class="tools-grid">
-      <div class="tool-item">
-        <div class="tool-name">learn_flows</div>
-        <div class="tool-desc">Extract user workflows from the exploration graph using AI.</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">get_flows</div>
-        <div class="tool-desc">List all learned flows.</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">get_results</div>
-        <div class="tool-desc">Fetch test run results + HTML report for a specific run_id.</div>
-      </div>
-    </div>
-
-    <h3 style="font-size:14px;color:var(--primary-light);margin:18px 0 8px">Authentication</h3>
-    <div class="tools-grid">
-      <div class="tool-item">
-        <div class="tool-name">capture_auth</div>
-        <div class="tool-desc">Open a real browser so you can log in manually; saves cookies+localStorage to a JSON file for headless reuse.</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">import_chrome_cookies</div>
-        <div class="tool-desc">Read cookies from your existing Chrome / Brave / Arc profile into a Playwright storage state file.</div>
-      </div>
-    </div>
-
-    <h3 style="font-size:14px;color:var(--primary-light);margin:18px 0 8px">Agent memory &amp; introspection</h3>
-    <div class="tools-grid">
-      <div class="tool-item">
-        <div class="tool-name">remember</div>
-        <div class="tool-desc">Store a persistent memory (selector heal, step pattern, tenant quirk, timing profile, test outcome).</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">recall</div>
-        <div class="tool-desc">Search persistent memories by keyword or category.</div>
-      </div>
-      <div class="tool-item">
-        <div class="tool-name">pathfinder_version</div>
-        <div class="tool-desc">Return server, protocol, and per-tool schema versions for client/server drift detection.</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ── Cost ── -->
-  <div class="section" id="cost">
-    <h2>Cost &amp; model selection</h2>
-    <p style="margin-bottom:14px">Approximate per-flow and per-test-run costs for a mid-sized site (≈240 flows / 1,440 generated tests, weekly runs):</p>
-    <table class="cost">
-      <thead>
-        <tr>
-          <th>Model</th>
-          <th>In $/1M</th>
-          <th>Out $/1M</th>
-          <th>Generation</th>
-          <th>4× weekly run</th>
-          <th>Total / month</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr><td>GPT-5-mini</td><td class="num">0.25</td><td class="num">2</td><td class="num">~$2.5</td><td class="num">~$25</td><td class="num">~$28</td></tr>
-        <tr><td>GPT-5</td><td class="num">1.25</td><td class="num">10</td><td class="num">~$12</td><td class="num">~$140</td><td class="num">~$150</td></tr>
-        <tr><td>Gemini 3 Pro</td><td class="num">2</td><td class="num">10</td><td class="num">~$15</td><td class="num">~$165</td><td class="num">~$180</td></tr>
-        <tr><td>Claude Sonnet 4.6</td><td class="num">3</td><td class="num">15</td><td class="num">~$26</td><td class="num">~$230</td><td class="num">~$255</td></tr>
-        <tr><td>Claude Opus 4.7</td><td class="num">15</td><td class="num">75</td><td class="num">~$130</td><td class="num">~$1,120</td><td class="num">~$1,250</td></tr>
-      </tbody>
-    </table>
-    <p style="font-size:12px;color:var(--muted);margin-top:8px">Levers that change the bill: <code>planningMode: 'preplan'</code> drops execution cost ~70%; <code>useLocalEmbeddings: true</code> zeros embedding spend; <code>describeImages: true</code> adds 2–4× via vision calls. Constraint-based tests (up to 25 per flow) cost zero.</p>
-  </div>
-
-  <!-- ── FAQ ── -->
-  <div class="section" id="faq">
-    <div class="section-title">Common questions</div>
-
-    <div class="callout tip">
-      <div class="callout-icon">✅</div>
-      <div>
-        <strong>Do I need an API key?</strong>
-        Yes for chat-driven steps (explore agent mode, flow learning, test generation, planning). Embeddings can be local (free) by enabling <em>Local (Free)</em> in Settings — Pathfinder uses on-device <code>all-MiniLM-L6-v2</code> for those.
-      </div>
-    </div>
-
-    <div class="callout info">
-      <div class="callout-icon">🔄</div>
-      <div>
-        <strong>Can I re-crawl after content updates?</strong>
-        Yes — Pathfinder hashes each page's content. Unchanged pages are skipped instantly; only updated pages are re-embedded. Re-crawls of large doc sites usually finish in seconds.
-      </div>
-    </div>
-
-    <div class="callout warn">
-      <div class="callout-icon">🛑</div>
-      <div>
-        <strong>What happens if my session expires mid-explore?</strong>
-        Pathfinder detects URLs matching <code>/login</code>, <code>/signin</code>, <code>/auth</code>, <code>/sso</code>, <code>/oauth</code>, <code>/session</code>. If it gets bounced to one of these mid-run, it aborts immediately with a clear message instead of looping on the login form. Sign back in and re-run.
-      </div>
-    </div>
-
-    <div class="callout info">
-      <div class="callout-icon">🌐</div>
-      <div>
-        <strong>Will it crawl pages behind a login?</strong>
-        <strong>Browser extension</strong> uses your live browser session — log in first, then start the crawl/explore. <strong>MCP server</strong> uses a Playwright <code>storage_state_path</code> JSON; capture it once via <code>capture_auth</code> or <code>import_chrome_cookies</code>, then point every run at it.
-      </div>
-    </div>
-
-    <div class="callout warn">
-      <div class="callout-icon">🔧</div>
-      <div>
-        <strong>Why does Chrome show "Pathfinder started debugging this browser"?</strong>
-        During Explore, Pathfinder attaches the Chrome DevTools Protocol (CDP) to capture HAR entries, accessibility-tree audits, and live screenshots. The debugger detaches the moment exploration finishes. No page data leaves your device.
-      </div>
-    </div>
-
-    <div class="callout tip">
-      <div class="callout-icon">📤</div>
-      <div>
-        <strong>How do I share work with my team?</strong>
-        Use the export/import buttons in Knowledge, Explore (graph), and Flows. Each exports a self-contained JSON your teammate can import into a fresh install. The MCP equivalents are <code>export_knowledge</code> / <code>export_explore</code>.
-      </div>
-    </div>
-
-    <div class="callout info">
-      <div class="callout-icon">🧹</div>
-      <div>
-        <strong>How do I reset everything?</strong>
-        Browser: open the Explore tab → Delete (clears graph + flows only; KB and tests are kept). For a full wipe, uninstall the extension and reinstall — storage keys live under <code>pathfinder_*</code> in <code>chrome.storage.local</code> and IndexedDB <code>pathfinder_db</code>. MCP: <code>clear_knowledge</code> + <code>clear_explore</code>.
-      </div>
-    </div>
-  </div>
-
-</div><!-- /container -->
-
-<div class="page-footer">
-  Pathfinder v1.0.0 &nbsp;·&nbsp;
-  All data stays in your browser (or your local MCP process) &nbsp;·&nbsp;
-  <a href="privacypolicy.html">Privacy Policy</a>
+      <h3>Local embeddings fail to start</h3>
+      <p>The local embedding model downloads on first use and needs network access to its host (see the privacy policy). If initialisation fails or times out after 60 seconds, Pathfinder falls back to the provider's embedding API when one is available.</p>
+    </section>
+  </main>
 </div>
 
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>Pathfinder v1.7</span>
+    <a href="privacypolicy.html">Privacy policy</a>
+  </div>
+</footer>
 </body>
 </html>

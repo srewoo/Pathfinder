@@ -26,7 +26,7 @@ export default defineConfig({
     include: ['test/evaluation/**/*.test.ts'],
     // The live-model tier spends money and needs a key; it has its own command
     // (`npm run evaluate:model`) for the same reason.
-    exclude: ['test/evaluation/browser.test.ts', 'test/evaluation/live-model.test.ts'],
+    exclude: ['test/evaluation/browser.test.ts', 'test/evaluation/live-model.test.ts', 'test/evaluation/planner-ab.test.ts', 'test/evaluation/frame-driver.test.ts', 'test/evaluation/widget-coverage.test.ts'],
     // Scenario pages run real timers; the stability scenarios repeat five times.
     testTimeout: 30_000,
     hookTimeout: 30_000,

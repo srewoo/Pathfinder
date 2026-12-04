@@ -66,6 +66,8 @@ export interface PolicyRequest {
    * crawler leaving the app.
    */
   destination?: string;
+  /** Request body when the browser exposed it — lets a GraphQL query POST be recognised as a read. */
+  body?: string;
 }
 
 /** `Sec-Fetch-Dest` values that mean "embedded in the page", not "navigated to". */
@@ -162,6 +164,48 @@ export function isMutating(method: string): boolean {
 }
 
 /**
+ * Is this request body a GraphQL document made only of `query` operations?
+ *
+ * GraphQL reads travel as POST, so the method gate alone refused a real app's
+ * data queries during read-only exploration and the page never finished
+ * loading. A query cannot write by definition — but only a body we can parse
+ * and see in full is trusted. Fails closed on everything else: no body, not
+ * JSON, a persisted-query hash without its text, or a document that defines a
+ * mutation or subscription anywhere (operationName could select it). A field
+ * that happens to be named "mutation" is refused too; that errs safe.
+ */
+export function isGraphQLRead(body: string | undefined): boolean {
+  if (!body) return false;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return false;
+  }
+  const operations = Array.isArray(parsed) ? parsed : [parsed];
+  if (operations.length === 0) return false;
+  return operations.every((op) => {
+    const query = op && typeof op === 'object' ? (op as { query?: unknown }).query : undefined;
+    return typeof query === 'string' && isQueryOnlyDocument(query);
+  });
+}
+
+function isQueryOnlyDocument(document: string): boolean {
+  const text = document.replace(/#[^\n\r]*/g, ' ');
+  if (/(^|[^\w$])(mutation|subscription)\b/.test(text)) return false;
+  return /^\s*\{/.test(text) || /(^|[^\w$])query\b/.test(text);
+}
+
+/**
+ * Would this request write? The one definition both the gate and the mutation
+ * ledger use, so they cannot disagree about what a read-only run did.
+ */
+export function isWriteRequest(req: { method: string; body?: string }): boolean {
+  if (!isMutating(req.method)) return false;
+  return !(req.method.toUpperCase() === 'POST' && isGraphQLRead(req.body));
+}
+
+/**
  * The decision function. Order matters: scheme exemption, then origin, then
  * method. Method is checked last so a refusal names the more actionable rule —
  * being off-allowlist is the bigger problem than the verb.
@@ -183,7 +227,7 @@ export function decide(req: PolicyRequest, policy: OriginPolicy): PolicyDecision
   }
 
   const onAllowlist = isOriginAllowed(req.url, policy.allowedOrigins);
-  const mutating = isMutating(req.method);
+  const mutating = isWriteRequest(req);
 
   if (!onAllowlist) {
     // A page's own cross-origin READ is the app working, not the crawler

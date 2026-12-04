@@ -4,7 +4,7 @@ import { PROMPTS } from '../ai/prompt-templates';
 import { parseJSON, isTestsResponseShape } from '../ai/validators';
 import { searchByText, formatSearchResults } from '../knowledge/vector-search';
 import { serializeFlowForAI, getAllFlows } from '../flow/flow-store';
-import { loadGraph, extractAllFormFields } from '../explorer/interaction-graph';
+import { loadGraphForGeneration, extractAllFormFields } from '../explorer/interaction-graph';
 import { testCaseDB } from '../../storage/indexed-db';
 import { generateId } from '../../utils/hash';
 import { createLogger } from '../../utils/logger';
@@ -14,6 +14,7 @@ import { getPersonality, createCustomPersonality, applyPersonalityToPrompt } fro
 import type { TestPersonality } from './test-personality';
 import { estimateTokens } from '../knowledge/chunker';
 import { saveProjectedTests } from './flow-projection';
+import { knownSelectors, locatorsFromText, hasAnyLocator } from './step-locators';
 import { confidenceFromText } from './step-confidence';
 
 const log = createLogger('test-generator');
@@ -59,7 +60,7 @@ export async function generateTestsForFlow(
       5,
       { useAIReranker: true, aiClient }
     ),
-    loadGraph(),
+    loadGraphForGeneration(),
   ]);
   const context = formatSearchResults(knowledgeResults);
 
@@ -140,6 +141,13 @@ export async function generateTestsForFlow(
   }
 
   const parsed = parseTestsResponse(raw);
+  // Only selectors exploration observed become locators; an invented one stays prose.
+  const known = knownSelectors(graph);
+  const locatorsFor = (steps: string[] | undefined) => {
+    if (!steps) return undefined;
+    const locators = locatorsFromText(steps, known);
+    return hasAnyLocator(locators) ? locators : undefined;
+  };
   // Seed `saved` with the deterministic projection so it's returned alongside
   // the LLM tests. `existingTitles` (built above) already includes their
   // normalized titles, so the loop below won't re-create duplicates.
@@ -166,6 +174,7 @@ export async function generateTestsForFlow(
       source: 'generated',
       steps: t.steps,
       stepConfidence: t.steps?.map((s) => confidenceFromText(s, hasKnowledge)),
+      stepLocators: locatorsFor(t.steps),
       startUrl: flow.startUrl,
       status: 'pending',
       createdAt: new Date().toISOString(),

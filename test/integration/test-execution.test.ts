@@ -74,9 +74,15 @@ vi.mock('../../src/core/cdp/cdp-client', () => ({
   captureFullPageScreenshot: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('../../src/core/explorer/interaction-graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock('../../src/core/explorer/interaction-graph', () => {
+  // Generation reads the shell-separated projection; it delegates here so a
+  // test that stubs loadGraph's graph drives both.
+  const loadGraph = vi.fn().mockResolvedValue(undefined);
+  return {
+    loadGraph,
+    loadGraphForGeneration: vi.fn((...args: unknown[]) => loadGraph(...args)),
+  };
+});
 
 vi.mock('../../src/core/healing/self-healer', () => ({
   healStep: vi.fn(),

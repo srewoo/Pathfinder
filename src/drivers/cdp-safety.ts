@@ -11,7 +11,7 @@
  */
 import type { NetworkRequest, NetworkResponse } from '../core/driver';
 import type { OriginPolicy } from '../core/safety/origin-policy';
-import { decide, isMutating, isPageCritical } from '../core/safety/origin-policy';
+import { decide, isMutating, isPageCritical, isWriteRequest } from '../core/safety/origin-policy';
 import type { MutationLedger } from '../core/safety/mutation-ledger';
 import { entryFor } from '../core/safety/mutation-ledger';
 import { registerSafetyInstaller } from '../core/safety/safety-port';
@@ -22,7 +22,13 @@ const log = createLogger('cdp-safety');
 
 interface FetchRequestPausedEvent {
   requestId: string;
-  request: { url: string; method: string; headers?: Record<string, string> };
+  request: {
+    url: string;
+    method: string;
+    headers?: Record<string, string>;
+    postData?: string;
+    postDataEntries?: { bytes?: string }[];
+  };
   resourceType?: string;
   responseStatusCode?: number;
 }
@@ -40,6 +46,47 @@ function fetchDestOf(headers: Record<string, string> | undefined): string | unde
     if (k.toLowerCase() === 'sec-fetch-dest') return v;
   }
   return undefined;
+}
+
+/**
+ * The request body CDP exposed, if any. Large bodies arrive only as base64
+ * `postDataEntries`; a body that cannot be decoded is treated as absent, which
+ * keeps the request classified as a write.
+ */
+function postBodyOf(request: FetchRequestPausedEvent['request'] | undefined): string | undefined {
+  if (!request) return undefined;
+  if (typeof request.postData === 'string') return request.postData;
+  const entries = request.postDataEntries;
+  if (!entries?.length) return undefined;
+  try {
+    const bytes = entries.flatMap((e) => Array.from(atob(e.bytes ?? ''), (c) => c.charCodeAt(0)));
+    return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The GraphQL operation name from the body or the `operationName` query param.
+ * Only a plain identifier is kept — never variables, which can carry PII.
+ */
+function graphqlOperationName(url: string, body: string | undefined): string | undefined {
+  const plain = (v: unknown) => (typeof v === 'string' && /^[A-Za-z_]\w{0,79}$/.test(v) ? v : undefined);
+  if (body) {
+    try {
+      const parsed: unknown = JSON.parse(body);
+      const first = Array.isArray(parsed) ? parsed[0] : parsed;
+      const name = plain((first as { operationName?: unknown } | null)?.operationName);
+      if (name) return name;
+    } catch {
+      // not JSON — fall through to the URL
+    }
+  }
+  try {
+    return plain(new URL(url).searchParams.get('operationName'));
+  } catch {
+    return undefined;
+  }
 }
 
 export interface SafetySession {
@@ -116,15 +163,17 @@ export async function installSafety(
       return;
     }
 
+    const body = postBodyOf(ev.request);
     const decision = decide(
-      { url, method, resourceType: ev.resourceType, destination: fetchDestOf(ev.request?.headers) },
+      { url, method, resourceType: ev.resourceType, destination: fetchDestOf(ev.request?.headers), body },
       policy
     );
 
-    // Only mutating verbs and refusals are ledger-worthy. Recording every GET
-    // would bury the signal that matters under page-load noise.
-    if (isMutating(method) || !decision.allow) {
-      ledger.record(entryFor({ url, method }, decision), now());
+    // Only writes and refusals are ledger-worthy. Recording every GET — or every
+    // GraphQL query POST — would bury the signal that matters under page-load noise.
+    if (isWriteRequest({ method, body }) || !decision.allow) {
+      const operation = graphqlOperationName(url, body);
+      ledger.record({ ...entryFor({ url, method }, decision), tabId, ...(operation ? { operation } : {}) }, now());
     }
 
     hooks.onRequest?.({ requestId, url, method, resourceType: ev.resourceType });

@@ -337,7 +337,17 @@ export function TestCaseList({
                                   <StepConfidenceDot confidence={tc.stepConfidence[i]} />
                                 </span>
                               )}
-                              <span>{step}</span>
+                              <span className="min-w-0">
+                                {step}
+                                {tc.stepLocators?.[i] && (
+                                  <code
+                                    className="block mt-0.5 font-mono text-2xs text-text-secondary break-all"
+                                    title="Locator captured during exploration"
+                                  >
+                                    {tc.stepLocators[i]}
+                                  </code>
+                                )}
+                              </span>
                             </li>
                           ))}
                         </ol>

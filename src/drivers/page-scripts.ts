@@ -13,19 +13,37 @@
 
 /** Shadow-DOM piercing query. Kept identical in behaviour to the CDP client's. */
 export const DEEP_QUERY = `
+function __frameDoc(host) {
+  if (!host || (host.tagName !== 'IFRAME' && host.tagName !== 'FRAME')) return null;
+  try { return host.contentDocument || null; } catch (e) { return null; }
+}
 function __deepQuery(root, sel) {
+  const cut = sel.indexOf(' >>> ');
+  if (cut !== -1) {
+    const doc = __frameDoc(__deepQuery(root, sel.slice(0, cut)));
+    return doc ? __deepQuery(doc, sel.slice(cut + 5)) : null;
+  }
   try { const el = root.querySelector(sel); if (el) return el; } catch (e) { return null; }
   const all = root.querySelectorAll('*');
   for (const host of all) {
     if (host.shadowRoot) { const f = __deepQuery(host.shadowRoot, sel); if (f) return f; }
+    const doc = __frameDoc(host);
+    if (doc) { const f = __deepQuery(doc, sel); if (f) return f; }
   }
   return null;
 }
 function __deepQueryAll(root, sel, out) {
   out = out || [];
+  const cut = sel.indexOf(' >>> ');
+  if (cut !== -1) {
+    const doc = __frameDoc(__deepQuery(root, sel.slice(0, cut)));
+    return doc ? __deepQueryAll(doc, sel.slice(cut + 5), out) : out;
+  }
   try { root.querySelectorAll(sel).forEach((e) => out.push(e)); } catch (e) { return out; }
   root.querySelectorAll('*').forEach((host) => {
     if (host.shadowRoot) __deepQueryAll(host.shadowRoot, sel, out);
+    const doc = __frameDoc(host);
+    if (doc) __deepQueryAll(doc, sel, out);
   });
   return out;
 }
@@ -182,7 +200,7 @@ function __proxyTarget(el) {
   for (const c of candidates) {
     const cr = c.getBoundingClientRect();
     if (cr.width <= 0 || cr.height <= 0) continue;
-    const cs = getComputedStyle(c);
+    const cs = c.ownerDocument.defaultView.getComputedStyle(c);
     if (cs.display === 'none' || cs.visibility === 'hidden' || __isTransparent(cs)) continue;
     if (cs.pointerEvents === 'none') continue;
     return c;
@@ -190,20 +208,47 @@ function __proxyTarget(el) {
   return null;
 }
 
-function __hitTest(el, r) {
-  const cx = r.left + r.width / 2;
-  const cy = r.top + r.height / 2;
-  const inViewport = cx >= 0 && cy >= 0 && cx <= innerWidth && cy <= innerHeight;
+/**
+ * Offset of a frame's content box inside its parent's viewport. Same-origin
+ * only: a cross-origin parent throws, and nothing in such a frame is scanned.
+ */
+function __frameBox(win) {
+  const fe = win.frameElement;
+  const fr = fe.getBoundingClientRect();
+  const cs = win.parent.getComputedStyle(fe);
+  return {
+    frame: fe,
+    x: fr.left + fe.clientLeft + (parseFloat(cs.paddingLeft) || 0),
+    y: fr.top + fe.clientTop + (parseFloat(cs.paddingTop) || 0),
+  };
+}
+
+/** Top-level viewport offset of the document \`el\` lives in (0,0 at top level). */
+function __frameOffset(el) {
+  let x = 0, y = 0;
+  let win = el.ownerDocument.defaultView;
+  while (win && win !== win.top && win.frameElement) {
+    const box = __frameBox(win);
+    x += box.x; y += box.y;
+    win = win.parent;
+  }
+  return { x: x, y: y };
+}
+
+/** Is \`el\` the topmost hit at (x, y) in its own document's viewport? */
+function __topmostAt(el, x, y) {
+  const doc = el.ownerDocument, win = doc.defaultView;
+  const inViewport = x >= 0 && y >= 0 && x <= win.innerWidth && y <= win.innerHeight;
   if (!inViewport) return { receivesEvents: false, obscuredBy: 'outside viewport' };
 
-  const stack = document.elementsFromPoint(cx, cy) || [];
+  const stack = doc.elementsFromPoint(x, y) || [];
   // Walk the stack top-down. Anything above the target that is not an
   // ancestor and not pointer-events:none is a genuine obscurer.
   for (const node of stack) {
     if (node === el || el.contains(node) || node.contains(el)) {
       return { receivesEvents: true, obscuredBy: undefined };
     }
-    const ns = getComputedStyle(node);
+    const ns = node.ownerDocument.defaultView.getComputedStyle(node);
     if (ns.pointerEvents === 'none') continue;
     return { receivesEvents: false, obscuredBy: __describe(node) };
   }
@@ -211,12 +256,30 @@ function __hitTest(el, r) {
   return { receivesEvents: false, obscuredBy: 'nothing hit-testable at click point' };
 }
 
+/**
+ * Hit-test at the centre of \`r\` (local to el's document), then — for an element
+ * inside an iframe — check the same point against each enclosing frame, since
+ * an iframe that is scrolled away or covered hides everything inside it.
+ */
+function __hitTest(el, r) {
+  let x = r.left + r.width / 2, y = r.top + r.height / 2;
+  let target = el;
+  for (;;) {
+    const verdict = __topmostAt(target, x, y);
+    if (!verdict.receivesEvents) return verdict;
+    const win = target.ownerDocument.defaultView;
+    if (!win || win === win.top || !win.frameElement) return verdict;
+    const box = __frameBox(win);
+    x += box.x; y += box.y; target = box.frame;
+  }
+}
+
 function __sampleEl(el) {
   if (!el || !el.isConnected) {
     return { attached: false, visible: false, enabled: false, rect: null, receivesEvents: false };
   }
   const r = el.getBoundingClientRect();
-  const style = getComputedStyle(el);
+  const style = el.ownerDocument.defaultView.getComputedStyle(el);
   const visible = r.width > 0 && r.height > 0 &&
     style.display !== 'none' && style.visibility !== 'hidden' && !__isTransparent(style);
   // Enabled state always comes from the CONTROL, never the proxy: a label is
@@ -249,7 +312,12 @@ function __sampleEl(el) {
     // The proxy's geometry, so the click is DISPATCHED on the label too.
     // Reporting the label as actionable while clicking the hidden input would
     // pass the checks and then miss.
-    rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
+    // Top-level viewport coordinates: CDP dispatches mouse events against the
+    // top frame, so a rect local to an iframe would click the wrong place.
+    rect: (function () {
+      const off = __frameOffset(el);
+      return { x: rect.left + off.x, y: rect.top + off.y, width: rect.width, height: rect.height };
+    })(),
     receivesEvents: hit.receivesEvents,
     obscuredBy: hit.obscuredBy,
     proxiedBy: proxiedBy,
@@ -373,6 +441,35 @@ export function countExpr(locator: unknown): string {
 }
 
 /** Scroll a resolved element into view, accounting for sticky headers. */
+/**
+ * Where to hover so a row action hidden by \`tr:hover\` CSS becomes visible.
+ *
+ * Returns a top-level viewport point inside the element's row, or null when the
+ * element is not hover-revealed (visible already, not laid out, or not in a
+ * visible row). Only a real pointer move triggers \`:hover\` — synthetic
+ * mouseenter events do not — so the driver dispatches a CDP mouseMoved here.
+ * The row selector matches the scanner's (element-detector HOVER_HOST_SELECTOR).
+ */
+export function hoverHostExpr(ref: string): string {
+  return `(() => {
+    ${SAMPLE_FN}
+    const el = __deepQuery(document, '[data-pf-ref="${ref}"]');
+    if (!el) return null;
+    const win = el.ownerDocument.defaultView;
+    const style = win.getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    if (style.visibility !== 'hidden' || style.display === 'none' || r.width <= 0 || r.height <= 0) return null;
+    const host = el.closest('tr, [role="row"], li');
+    if (!host || host === el) return null;
+    const hs = win.getComputedStyle(host);
+    const hr = host.getBoundingClientRect();
+    if (hs.visibility === 'hidden' || hs.display === 'none' || hr.width <= 0 || hr.height <= 0) return null;
+    const off = __frameOffset(host);
+    // Near the row's start: inside the row, away from the hidden action itself.
+    return { x: hr.left + Math.min(hr.width / 2, 20) + off.x, y: hr.top + hr.height / 2 + off.y };
+  })()`;
+}
+
 export function scrollIntoViewExpr(ref: string): string {
   return `(() => {
     ${DEEP_QUERY}

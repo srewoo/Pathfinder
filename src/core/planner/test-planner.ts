@@ -4,11 +4,12 @@ import { PROMPTS } from '../ai/prompt-templates';
 import { parseJSON, isPlanShape } from '../ai/validators';
 import { searchByText, formatSearchResults } from '../knowledge/vector-search';
 import { getPageSnapshot } from '../explorer/page-scanner';
-import { loadGraph, extractFormFieldsStructured, serializeNavigationMap } from '../explorer/interaction-graph';
+import { loadGraph, loadGraphForGeneration, extractFormFieldsStructured, serializeNavigationMap } from '../explorer/interaction-graph';
 import { getAllFlows, serializeFlowsForAI } from '../flow/flow-store';
 import { serializeCompressedDOM } from '../../utils/dom-compress';
 import { computePlanHash, getCachedPlan, cachePlan } from './plan-cache';
-import { interactivePlan } from './interactive-planner';
+import { interactivePlan, type InteractivePlanOptions } from './interactive-planner';
+import { renderStepsWithLocators } from '../test-gen/step-locators';
 import { validateAndRepairPlan } from './plan-validator';
 import { enrichAssertions } from '../test-gen/assertion-enricher';
 import { testCaseDB } from '../../storage/indexed-db';
@@ -22,6 +23,8 @@ export interface PlanningContext {
   accessibilityContext?: string;
   /** Serialized API spec from OpenAPI parser */
   apiContext?: string;
+  /** Element-selection strategy for interactive planning. */
+  interactive?: InteractivePlanOptions;
 }
 
 const log = createLogger('planner');
@@ -55,6 +58,7 @@ export async function planTest(
     testCase.setupNotes ?? '',
     ...(testCase.setupSteps ?? []),
     ...(testCase.steps ?? []),
+    ...(testCase.stepLocators ?? []).map((l) => l ?? ''),
   ].join('\n');
 
   // Include the live DOM element count so a cached plan is invalidated when the
@@ -113,9 +117,16 @@ export async function planTest(
     (planningMode === 'auto' && !forceFresh);
 
   if (useInteractive) {
-    const goal = [testCase.title, testCase.description].filter(Boolean).join(' — ');
+    // The steps (with their captured locators) are part of the goal: without
+    // them interactive planning ignored everything the test recorded and
+    // re-chose elements from the title alone.
+    const located = renderStepsWithLocators(testCase.steps ?? [], testCase.stepLocators);
+    const goal = [
+      [testCase.title, testCase.description].filter(Boolean).join(' — '),
+      located.length ? `Expected steps (use a [locator] when given):\n${located.map((s, i) => `${i + 1}. ${s}`).join('\n')}` : '',
+    ].filter(Boolean).join('\n');
     try {
-      const result = await interactivePlan(tabId, goal, aiClient);
+      const result = await interactivePlan(tabId, goal, aiClient, undefined, extraContext?.interactive);
       // Only accept interactive plans that achieved the goal OR made meaningful progress.
       // Reject plans that got stuck in loops or never progressed past navigation.
       const hasFormInteraction = result.steps.some((s) => s.action === 'type' || s.action === 'select' || s.action === 'check' || s.action === 'assert');
@@ -151,7 +162,7 @@ export async function planTest(
       (texts) => aiClient.embed(texts),
       3
     ),
-    loadGraph(),
+    loadGraphForGeneration(),
     getAllFlows(),
   ]);
   const knowledgeContext = formatSearchResults(knowledgeResults);
@@ -159,7 +170,7 @@ export async function planTest(
 
   const expectedSteps = [
     ...(testCase.setupSteps?.map((step) => `[Setup] ${step}`) ?? []),
-    ...(testCase.steps ?? []),
+    ...renderStepsWithLocators(testCase.steps ?? [], testCase.stepLocators),
   ];
 
   const testDescription = [

@@ -33,8 +33,8 @@ vi.mock('../../src/core/explorer/page-scanner', async (importActual) => {
   // truth for "what is on this page" instead of two that can disagree.
   const selectExplorationTargets = vi.fn().mockReturnValue([]);
   return {
-  unionWithRevealCandidates: actual.unionWithRevealCandidates,
-  MAX_REVEAL_CANDIDATES_ADDED: actual.MAX_REVEAL_CANDIDATES_ADDED,
+  completeWithUnrankedTargets: actual.completeWithUnrankedTargets,
+  DEFAULT_MAX_TARGETS: actual.DEFAULT_MAX_TARGETS,
   scanPage: vi.fn().mockResolvedValue([]),
   scanFormFields: vi.fn().mockResolvedValue([]),
   scanPageLinks: vi.fn().mockResolvedValue([]),

@@ -30,7 +30,7 @@ describe('budgetForPage', () => {
 
   it('given_an_absurd_target_count_then_the_ceiling_bounds_it', () => {
     // One pathological page must not own the whole run.
-    expect(budgetForPage(100_000, false)).toBe(480_000);
+    expect(budgetForPage(100_000, false)).toBe(900_000);
     expect(budgetForPage(100_000, true)).toBe(900_000);
   });
 

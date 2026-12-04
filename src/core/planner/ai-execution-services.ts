@@ -32,6 +32,8 @@ export interface AiServiceOptions {
   aiHealing?: boolean;
   /** Generate assertions from live DOM after key steps. Default false. */
   aiAssertions?: boolean;
+  /** Indexed element selection during interactive planning. Default false. */
+  indexedElementSelection?: boolean;
 }
 
 /**
@@ -50,9 +52,10 @@ export function createAiExecutionServices(
       aiClient,
       request.tabId,
       request.forceFresh,
-      request.accessibilityContext
-        ? { accessibilityContext: request.accessibilityContext }
-        : undefined,
+      {
+        ...(request.accessibilityContext ? { accessibilityContext: request.accessibilityContext } : {}),
+        interactive: { indexedElements: opts.indexedElementSelection === true },
+      },
       request.planningMode
     );
 

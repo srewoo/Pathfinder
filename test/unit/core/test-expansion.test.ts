@@ -5,12 +5,18 @@ vi.mock('../../../src/core/knowledge/vector-search', () => ({
   searchByText: vi.fn().mockResolvedValue([]),
   formatSearchResults: vi.fn().mockReturnValue('No docs.'),
 }));
-vi.mock('../../../src/core/explorer/interaction-graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue(null),
+vi.mock('../../../src/core/explorer/interaction-graph', () => {
+  // Generation reads the shell-separated projection; it delegates here so a
+  // test that stubs loadGraph's graph drives both.
+  const loadGraph = vi.fn().mockResolvedValue(null);
+  return {
+    loadGraph,
+    loadGraphForGeneration: vi.fn((...args: unknown[]) => loadGraph(...args)),
   serializeGraphForAI: vi.fn().mockReturnValue('No graph.'),
   extractFormFieldsStructured: vi.fn().mockReturnValue('No fields.'),
   serializeNavigationMap: vi.fn().mockReturnValue('No nav.'),
-}));
+  };
+});
 vi.mock('../../../src/core/flow/flow-store', () => ({
   getAllFlows: vi.fn().mockResolvedValue([]),
   serializeFlowsForAI: vi.fn().mockReturnValue('No flows.'),

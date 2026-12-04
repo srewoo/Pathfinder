@@ -8,7 +8,7 @@ import type {
   StartUrlInference,
 } from '../../storage/schemas';
 import { PROMPTS } from '../ai/prompt-templates';
-import { serializeGraphForFlowLearning, loadGraph } from '../explorer/interaction-graph';
+import { serializeGraphForFlowLearning, loadGraphForGeneration } from '../explorer/interaction-graph';
 import { searchByText, formatSearchResults } from '../knowledge/vector-search';
 import { saveFlow, updateFlow, getAllFlows } from './flow-store';
 import { enumerateSkeletons, dedupeBySignature } from './skeleton-enumerator';
@@ -101,7 +101,7 @@ export function buildRAGQuery(graph: InteractionGraph | undefined): string {
 }
 
 export async function learnFlows(aiClient: AIClientInterface): Promise<Flow[]> {
-  const graph = await loadGraph();
+  const graph = await loadGraphForGeneration();
 
   // Transparency: navigation flows are only learned for pages that were
   // actually mapped. A single-page (or truncated) run records outgoing links as

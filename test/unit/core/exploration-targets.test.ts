@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { selectExplorationTargets } from '../../../src/core/explorer/page-scanner';
+import { selectExplorationTargets, partitionExplorationTargets } from '../../../src/core/explorer/page-scanner';
 import type { InteractiveElement } from '../../../src/storage/schemas';
 
 const el = (partial: Partial<InteractiveElement>): InteractiveElement =>
@@ -76,5 +76,31 @@ describe('selectExplorationTargets — off-viewport coverage', () => {
   it('given more candidates than maxTargets then the result is capped', () => {
     const many = Array.from({ length: 150 }, (_, i) => el({ selector: `#b${i}`, tag: 'button', text: `B${i}` }));
     expect(selectExplorationTargets(many, new Set(), { maxTargets: 100 })).toHaveLength(100);
+  });
+});
+
+/**
+ * Radios and switches outside tables (a "Teams / Individuals" view switch) were
+ * never clicked in read-only runs, out of caution that settings toggles save
+ * on change. In a read-only run that save is refused at the network, so the
+ * click is harmless — and it is the only way to reach the other view.
+ */
+describe('state toggles outside data regions', () => {
+  const radio = (selector: string, inDataRegion = false) =>
+    ({ selector, tag: 'input', type: 'radio', visible: true, inDataRegion, position: { x: 0, y: 0, width: 1, height: 1 } }) as never;
+  const switchEl = { selector: '#sw', tag: 'div', role: 'switch', visible: true, position: { x: 0, y: 0, width: 1, height: 1 } } as never;
+
+  it('given includeStateToggles when partitioning then radios and switches outside tables become targets', () => {
+    const p = partitionExplorationTargets([radio('#teams'), radio('#individuals'), switchEl], new Set(), { includeStateToggles: true });
+    expect(p.targets.map((t) => t.selector).sort()).toEqual(['#individuals', '#sw', '#teams']);
+  });
+
+  it('given includeStateToggles when partitioning then row checkboxes stay with the selection probe, not the click loop', () => {
+    const p = partitionExplorationTargets([radio('#row', true)], new Set(), { includeStateToggles: true });
+    expect(p.targets).toEqual([]);
+  });
+
+  it('given the default (writes enabled or option off) when partitioning then toggles are not click targets', () => {
+    expect(partitionExplorationTargets([radio('#teams'), switchEl], new Set()).targets).toEqual([]);
   });
 });

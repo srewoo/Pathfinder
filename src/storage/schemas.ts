@@ -43,6 +43,12 @@ export interface Settings {
    * - 'single-shot': generate all steps from a single DOM snapshot (fastest)
    */
   planningMode: PlanningMode;
+  /**
+   * Experimental: during interactive planning, the model picks elements by
+   * number from a scanned list instead of writing CSS selectors, so it cannot
+   * invent a selector. Plans still store real selectors. Default false.
+   */
+  indexedElementSelection?: boolean;
   /** Webhook configuration for CI/CD integration */
   webhook?: WebhookConfig;
   /**
@@ -228,6 +234,39 @@ export interface PageAction {
  * they do not exist until a row is checked, so nothing that only reads the
  * initial DOM can find them.
  */
+/** What typing a probe query into a search field did (exploration, read-only). */
+export interface SearchProbe {
+  fieldSelector: string;
+  fieldLabel: string;
+  /** The query typed — drawn from text already visible on the page. */
+  query: string;
+  /**
+   * narrowed: fewer rows · empty-state: a "no results" message appeared ·
+   * navigated: the URL changed · unchanged: nothing observable happened.
+   */
+  outcome: 'narrowed' | 'empty-state' | 'navigated' | 'unchanged';
+  rowsBefore: number;
+  rowsAfter: number;
+  /** The empty-state text, when one appeared. */
+  emptyText?: string;
+}
+
+/**
+ * A control whose click issued a write request during exploration.
+ *
+ * In read-only runs these writes are refused, so the control's effect is
+ * unknown — but that it WRITES is now known, which is what test generation
+ * needs to treat it as a mutation instead of a harmless click.
+ */
+export interface WriteControl {
+  selector: string;
+  label: string;
+  /** `METHOD origin/path (operation)` — never query strings or bodies. */
+  requests: string[];
+  /** refused: blocked by read-only mode · permitted: the write happened. */
+  outcome: 'refused' | 'permitted';
+}
+
 export interface SelectionDiscovery {
   /** Selector of the checkbox/toggle that was clicked. */
   triggerSelector: string;
@@ -386,6 +425,10 @@ export interface PageNode {
   dataTables?: DataTable[];
   /** Bulk-action toolbars discovered by selecting rows on this page */
   selectionActions?: SelectionDiscovery[];
+  /** Search fields exercised with a probe query, and what each did. */
+  searchProbes?: SearchProbe[];
+  /** Controls whose click attempted a write (see WriteControl). */
+  writeControls?: WriteControl[];
   /** API endpoints observed during page load */
   apiEndpoints?: ObservedAPI[];
   /** Whether this page appears to be an error page (404, 500, etc.) */
@@ -441,6 +484,12 @@ export interface InteractionGraph {
   edges: PageEdge[];
   createdAt: string;
   updatedAt: string;
+  /**
+   * Fields of the app shell (present on most pages, e.g. a global search),
+   * removed from each page's formFields. Set only on the generation projection
+   * from `separateAppShell` — never on the stored graph.
+   */
+  shellFields?: FormField[];
 }
 
 /** A point-in-time snapshot of the interaction graph for version history. */
@@ -596,6 +645,12 @@ export interface TestCase {
   steps?: string[];
   /** Provenance per step, aligned by index with `steps`. Optional — absent for legacy/user tests. */
   stepConfidence?: StepConfidence[];
+  /**
+   * Captured selector per step, aligned by index with `steps` (null where none
+   * was observed). Only selectors seen during exploration — never one a model
+   * wrote — so the planner can pin them and a reader can see them.
+   */
+  stepLocators?: (string | null)[];
   /**
    * Deterministic execution plan built from selectors captured during
    * exploration. When present, the planner runs these steps verbatim (no LLM)
@@ -902,6 +957,15 @@ export interface InteractiveElement {
   disabled?: boolean;
   /** name attribute for form elements */
   name?: string;
+  /** placeholder attribute for form fields */
+  placeholder?: string;
+  /** Text of the field's own <label> — the only name a label-wrapped input often has. */
+  label?: string;
+  /**
+   * Nearest surrounding text, for a control with no readable name of its own —
+   * an icon button in a table row, or a switch whose caption is a sibling span.
+   */
+  nearText?: string;
   /** Whether this is a contenteditable element */
   contentEditable?: boolean;
   /**

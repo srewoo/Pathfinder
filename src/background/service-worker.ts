@@ -523,7 +523,10 @@ async function handleMessage(
       // Start screencast recording for this test
       startScreencast(tabId).catch(() => {});
 
-      executeTest(testCase, createAiExecutionServices(aiClient, { aiAssertions: true }), tabId, {
+      executeTest(testCase, createAiExecutionServices(aiClient, {
+        aiAssertions: true,
+        indexedElementSelection: settings.indexedElementSelection === true,
+      }), tabId, {
         planningMode: settings.planningMode ?? 'auto',
         signal: testSignal,
         targetOrigin: message.payload.targetOrigin,
@@ -702,7 +705,10 @@ async function handleMessage(
 
       const concurrency = message.payload.concurrency ?? settings.testConcurrency ?? 1;
 
-      executeAllTests(createAiExecutionServices(aiClient, { aiAssertions: true }), {
+      executeAllTests(createAiExecutionServices(aiClient, {
+        aiAssertions: true,
+        indexedElementSelection: settings.indexedElementSelection === true,
+      }), {
         concurrency,
         planningMode: settings.planningMode ?? 'auto',
         testCaseIds: message.payload.testCaseIds,
@@ -780,7 +786,9 @@ async function handleMessage(
 
       const concurrency = message.payload?.concurrency ?? settings.testConcurrency ?? 1;
 
-      executeAllTests(createAiExecutionServices(aiClient), {
+      executeAllTests(createAiExecutionServices(aiClient, {
+        indexedElementSelection: settings.indexedElementSelection === true,
+      }), {
         rerunAll,
         concurrency,
         signal: allTestSignal,
@@ -1486,7 +1494,10 @@ async function prepareSingleTestRun(testCaseId: string): Promise<
   return {
     testCase,
     tabId,
-    services: createAiExecutionServices(aiClient, { aiAssertions: true }),
+    services: createAiExecutionServices(aiClient, {
+      aiAssertions: true,
+      indexedElementSelection: settings.indexedElementSelection === true,
+    }),
     warnings: summarizePreflightIssues(preflight.warnings),
   };
 }
