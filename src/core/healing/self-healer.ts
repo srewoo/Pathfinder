@@ -7,6 +7,7 @@ import { proposeSelectorFromScreenshot } from './visual-locator';
 import { runStep } from '../executor/action-runner';
 import { createLogger } from '../../utils/logger';
 import type { HealContext } from '../executor/execution-ports';
+import { healDecision, isTooGeneric } from './heal-guards';
 
 const log = createLogger('self-healer');
 
@@ -43,6 +44,29 @@ async function candidateResolves(
   tabId: number,
   stepRunner: typeof runStep,
 ): Promise<boolean> {
+  // A candidate has to identify ONE element. A selector that matches several,
+  // or that only names a kind of element, resolves to whichever comes first —
+  // and a healed click on "whichever button comes first" is a different test.
+  if (isTooGeneric(selector)) {
+    log.debug(`Rejected healing candidate "${selector}": names a kind of element, not an element`);
+    return false;
+  }
+  const unique = await stepRunner(
+    {
+      order: step.order,
+      action: 'assert',
+      assertType: 'exact_count',
+      assertExpected: '1',
+      selector,
+      description: `Uniqueness probe for healed selector ${selector}`,
+    },
+    tabId
+  );
+  if (unique.status !== 'passed') {
+    log.debug(`Rejected healing candidate "${selector}": does not match exactly one element`);
+    return false;
+  }
+
   if (MUTATING_ACTIONS.has(step.action)) {
     const probe: ExecutionStep = {
       order: step.order,
@@ -104,6 +128,13 @@ export async function healStep(
   context?: HealContext
 ): Promise<HealingResult> {
   const originalSelector = step.selector ?? '';
+
+  // Healing repairs locators. It does not get to re-decide a failed check.
+  const decision = healDecision(step, error);
+  if (!decision.heal) {
+    log.info(`Not healing step ${step.order}: ${decision.reason}`);
+    return makeResult(false, undefined, step.order, originalSelector, 'alternative', undefined, error);
+  }
 
   // ── Strategy 0: Check cross-test healing registry ──────────────────────
   // If another test already healed this exact selector, try it first (zero cost).

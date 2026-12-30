@@ -31,6 +31,7 @@ const dispatchHover = vi.fn(async () => {
 const dispatchClick = vi.fn(async () => undefined);
 
 vi.mock('../../../src/core/cdp/cdp-client', () => ({
+  setResponseListener: vi.fn(),
   attach: vi.fn(),
   detach: vi.fn(),
   isAttached: vi.fn(() => true),

@@ -19,7 +19,8 @@
     "evaluate:browser": "vitest run --config vitest.browser.config.ts",
     "evaluate:model": "vitest run --config vitest.model.config.ts",
     "evaluate:planner-ab": "vitest run --config vitest.planner-ab.config.ts",
-    "evaluate:driver": "vitest run --config vitest.driver.config.ts"
+    "evaluate:driver": "vitest run --config vitest.driver.config.ts",
+    "test:ci": "node scripts/pathfinder-run.mjs"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible-mono": "5.3.0",
@@ -29,7 +30,7 @@
     "lucide-react": "^0.344.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "zod": "^3.25.76",
+    "zod": "^4.6.7",
     "zustand": "^4.5.2"
   },
   "devDependencies": {
@@ -55,5 +56,16 @@
     "typescript": "^5.4.2",
     "vite": "^5.1.6",
     "vitest": "^1.4.0"
+  },
+  "overrides": {
+    "linkedom": {
+      "htmlparser2": "^12.0.0"
+    },
+    "@xenova/transformers": {
+      "sharp": "^0.35.6"
+    },
+    "onnx-proto": {
+      "protobufjs": "^7.6.6"
+    }
   }
 }

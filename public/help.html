@@ -189,7 +189,9 @@
       <h2 id="safety-h">Safety: read-only by default</h2>
       <p>Exploration is read-only unless you turn on <strong>Submit forms</strong>. This is enforced on the network, not just by avoiding buttons.</p>
       <ul>
-        <li><strong>Writes are blocked in the browser.</strong> While a run is active, Pathfinder intercepts every request in the tab through the Chrome debugger. POST, PUT, PATCH and DELETE requests are aborted before they leave the browser.</li>
+        <li><strong>Writes are blocked in the browser unless you allow them.</strong> While a run is active, Pathfinder intercepts every request in the tab through the Chrome debugger. POST, PUT, PATCH and DELETE requests are aborted before they leave the browser. To let tests save data, turn on <strong>Allow tests to write to the app</strong> on the Tests tab, and use a test environment. While it is off, a test that needed a write is marked NEEDS_REVIEW and names the blocked request.</li>
+        <li><strong>Signing in is allowed.</strong> The sign-in steps you saved in an execution preset may submit even in a read-only run, and only while they are being replayed.</li>
+        <li><strong>CAPTCHA and verification codes need you.</strong> Pathfinder does not solve them. The run pauses, the app tab comes forward, and the panel says what to do. It continues when you are through and gives up after 5 minutes.</li>
         <li><strong>GraphQL queries are treated as reads.</strong> A POST whose body is plain JSON containing only <code>query</code> operations is allowed. Anything that contains a mutation or subscription is blocked. A body that cannot be read in full is blocked, including persisted-query hashes sent without the query text.</li>
         <li><strong>Plain JSON POSTs are blocked</strong>, even if the endpoint is really a read, because Pathfinder cannot tell.</li>
         <li><strong>Requests are scoped to your app's origin.</strong> Navigating the tab to another origin is refused, and so is writing to another origin. Passive cross-origin reads that the page makes for itself, such as fonts and CDN assets, are allowed.</li>
@@ -232,8 +234,8 @@
         <table>
           <thead><tr><th scope="col">Verdict</th><th scope="col">Meaning</th></tr></thead>
           <tbody>
-            <tr><th scope="row"><span class="badge badge--ok">PASS</span></th><td>Every step passed, there is no high-severity finding, and fewer than two distinct locators were repaired.</td></tr>
-            <tr><th scope="row"><span class="badge badge--warn">NEEDS_REVIEW</span></th><td>The test passed, but something weakens the pass: a high-severity finding (for example the UI reported success while the server was never called), or two or more distinct repaired locators. The reason is shown with it. It is not a soft failure.</td></tr>
+            <tr><th scope="row"><span class="badge badge--ok">PASS</span></th><td>Every step passed, there is no high-severity finding, and no locator had to be repaired.</td></tr>
+            <tr><th scope="row"><span class="badge badge--warn">NEEDS_REVIEW</span></th><td>The test passed, but something weakens the pass: a high-severity finding (for example the UI reported success while the server was never called), or a repaired locator. The reason is shown with it. It is not a soft failure.</td></tr>
             <tr><th scope="row"><span class="badge badge--bad">FAIL</span></th><td>A step failed, a generated assertion failed, or execution errored.</td></tr>
           </tbody>
         </table>

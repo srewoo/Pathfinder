@@ -88,6 +88,14 @@ export interface Settings {
    * MB. Oldest results lose their media first; verdicts and steps are kept.
    */
   mediaRetentionMb?: number;
+  /**
+   * Let test runs send POST/PUT/PATCH/DELETE to the app under test.
+   *
+   * Off by default: running a saved test is not, by itself, consent to change
+   * data. While off, any write a test triggers is refused and the result is
+   * NEEDS_REVIEW rather than PASS.
+   */
+  allowTestWrites?: boolean;
 }
 
 export type ApiKeyStorage = 'persistent' | 'session';
@@ -776,6 +784,14 @@ export interface ExecutionPlan {
   testCaseHash: string;
   steps: ExecutionStep[];
   cachedAt: string;
+  /**
+   * Why the plan stops before the test's goal, when it does. A plan carrying
+   * this can still run, but its pass is reported as NEEDS_REVIEW and it is
+   * never cached or promoted for replay.
+   */
+  incompleteReason?: string;
+  /** A planner-proposed check that did not hold and was left out. Reported, not blocking. */
+  unverifiedExpectation?: string;
 }
 
 export interface HealingAttempt {

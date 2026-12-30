@@ -8,6 +8,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../../../src/core/cdp/cdp-client', () => ({
+  setResponseListener: vi.fn(),
   isAttached: vi.fn().mockReturnValue(true),
 }));
 

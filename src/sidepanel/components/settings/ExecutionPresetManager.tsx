@@ -3,7 +3,6 @@ import { ShieldCheck, UserRound, Trash2, Pencil, Cookie, Save } from 'lucide-rea
 import { useSettingsStore } from '../../stores/settings-store';
 import { Button } from '../shared/Button';
 import { Badge } from '../shared/Badge';
-import { sendToBackground } from '../../../messaging/messenger';
 
 interface PresetFormState {
   id?: string;
@@ -276,25 +275,6 @@ export function ExecutionPresetManager() {
                   )}
                 </div>
                 <div className="flex items-center gap-1">
-                  {preset.requiresAuthenticatedSession && preset.startUrl && (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      icon={<Cookie size={14} />}
-                      onClick={async () => {
-                        try {
-                          const resp = await sendToBackground<{ success: boolean; count?: number }>({
-                            type: 'CAPTURE_AUTH_COOKIES',
-                            payload: { presetId: preset.id, url: preset.startUrl! },
-                          });
-                          if (resp?.success) {
-                            await store.load();
-                          }
-                        } catch { /* non-fatal */ }
-                      }}
-                      title="Capture auth cookies from current session"
-                    />
-                  )}
                   <Button
                     variant="ghost"
                     size="xs"

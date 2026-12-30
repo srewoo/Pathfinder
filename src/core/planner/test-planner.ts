@@ -145,8 +145,21 @@ export async function planTest(
 
       if (result.steps.length > 0 && isUsable) {
         log.info(`Interactive planning produced ${result.steps.length} steps (goalAchieved: ${result.goalAchieved})`);
+        if (!result.goalAchieved) {
+          // Usable, but it stops short of the goal. Run it — the steps that work
+          // are still evidence — but say so, and never cache it: a cached half
+          // plan would be replayed as if it were the whole test.
+          return {
+            id: `incomplete-${testCase.id}`,
+            testCaseId: testCase.id,
+            testCaseHash: hash,
+            steps: result.steps,
+            cachedAt: new Date().toISOString(),
+            incompleteReason: result.failureReason ?? 'The planner stopped before confirming the goal was reached.',
+          };
+        }
         const plan = await cachePlan(testCase.id, hash, { steps: result.steps });
-        return plan;
+        return result.unverifiedExpectation ? { ...plan, unverifiedExpectation: result.unverifiedExpectation } : plan;
       }
       const reason = !isUsable
         ? `steps lack form interaction (only clicks/navigates) — likely stuck`

@@ -111,7 +111,12 @@ function __accName(el) {
     if (lbl && __collapse(lbl.textContent)) return __collapse(lbl.textContent);
   }
   const wrapping = el.closest && el.closest('label');
-  if (wrapping && __collapse(wrapping.textContent)) return __collapse(wrapping.textContent);
+  if (wrapping) {
+    // Without the wrapped control's own text: a select's options are not its label.
+    const copy = wrapping.cloneNode(true);
+    copy.querySelectorAll('select, textarea, input, button, option, datalist').forEach((n) => n.remove());
+    if (__collapse(copy.textContent)) return __collapse(copy.textContent);
+  }
 
   const tag = el.tagName.toLowerCase();
   if (tag === 'img') {

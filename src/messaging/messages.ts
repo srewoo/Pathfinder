@@ -206,6 +206,9 @@ export type SidebarMessage =
   | { type: 'REGENERATE_COMPLETE'; payload: { testCaseId: string } }
   | { type: 'REGENERATE_ERROR'; payload: { error: string } }
   | { type: 'STATUS_UPDATE'; payload: Record<string, unknown> }
+  /** A run is paused on a CAPTCHA or second factor and needs a person. */
+  | { type: 'HUMAN_ACTION_REQUIRED'; payload: { tabId: number; kind: 'captcha' | 'mfa'; reason: string } }
+  | { type: 'HUMAN_ACTION_DONE'; payload: { tabId: number; resolved: boolean } }
   | { type: 'RECORDING_STARTED' }
   | { type: 'RECORDING_STOPPED'; payload: { actionCount: number } }
   // Analysis results

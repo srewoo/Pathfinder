@@ -57,9 +57,17 @@ and used identically by the panel, the exports and the reports.
 
 | Verdict | Meaning |
 |---|---|
-| `PASS` | Every step passed, no high-severity oracle finding, fewer than two locators healed. |
-| `NEEDS_REVIEW` | Passed, but something undermines the pass: a high-severity oracle finding (the UI reported success while the server was never called), or two or more distinct healed locators. |
+| `PASS` | Every step passed, no high-severity finding, and no locator had to be healed. |
+| `NEEDS_REVIEW` | Passed, but something undermines the pass: a high-severity oracle finding (the UI reported success while the server was never called), or any healed locator. |
 | `FAIL` | A step failed, a generated assertion failed, or execution errored. |
+
+A pass also becomes `NEEDS_REVIEW` when the run itself proved less than it appears to:
+
+| Finding | When |
+|---|---|
+| `write-blocked` | The test triggered a POST/PUT/PATCH/DELETE and Pathfinder refused it because the run was read-only. The app never received the request, so "saved" was not tested. |
+| `plan-incomplete` | The planner stopped before reaching the test's goal (stuck on a step, or looping). The steps that ran passed; the outcome was not checked. Such a plan is never saved for replay. |
+| `outcome-unchecked` | The test submits a change and no assertion follows it. |
 
 `NEEDS_REVIEW` is not a soft failure — it is a pass whose evidence is weaker
 than a pass normally implies, and the reason is always shown alongside it.
@@ -169,6 +177,7 @@ Exploration screenshots (opt-in) are not covered by the cap.
 | `npm run evaluate` | Defect-detection evaluation, deterministic DOM tier |
 | `npm run evaluate:browser` | The same scenarios in real Chrome with the built extension (needs a display) |
 | `npm run evaluate:model` | Live-model tier: a real model generates tests for the fixtures (needs `PATHFINDER_EVAL_API_KEY`, `PATHFINDER_EVAL_MODEL`) |
+| `npm run test:ci -- plans.json` | Replay exported tests in headless Chromium (see Running in CI) |
 | `npm run build` | Production extension bundle into `dist/` |
 | `npx eslint .` | Lint |
 | `npx tsc --noEmit` | Typecheck |
@@ -193,11 +202,16 @@ Exploration screenshots (opt-in) are not covered by the cap.
 - Records form submission outcomes — success messages, error messages, validation states (when `submitForms` is enabled)
 - Builds an **Interaction Graph** (pages as nodes, navigation as edges) used by all downstream features
 - Runs in a **dedicated background tab** so your active tab stays usable
+- **Never visits a URL that ends the session** (`/logout`, `/signout`…), whether it was found as a link, in a framework's route list, or after a click
+- **Holds back controls that cannot be undone** unless form submission is on: delete and its icon-only forms, and also pay, buy, place order, transfer, refund, publish, deploy, send, invite, approve, reject, disable, suspend (plus common Spanish, French, German and Portuguese labels)
+- Stops, with the reason, if request protection cannot be installed on the tab
 - On a mid-run auth-wall, attempts session recovery via an execution preset instead of aborting
 - Configurable depth (1-5 levels), max pages, and per-page exploration budget (default 90s, configurable)
 
 ### Flow Learning
 - AI-powered extraction of user workflows from exploration data + documentation
+- A workflow that fills a form but omits the save gets the submit step added from the explored page
+- Navigation checks are one per page (its shortest route), not one per path; flows are grouped into Workflows, Validation and limits, and Navigation
 - Classifies flows as exploration-sourced, documentation-sourced, or hybrid
 - Infers start URLs with confidence scoring (high/medium/low)
 - One-click test generation from any learned flow
@@ -221,14 +235,16 @@ Pathfinder expands each line into a detailed, executable test plan with real sel
 - **Supported actions:** click, type, select, check/uncheck, scroll, hover, drag-drop, file upload, keyboard shortcuts, dialog handling, conditional logic, loops, value capture
 - **Dual execution modes:** Content script events (fast) or Chrome DevTools Protocol trusted events (reliable)
 - **Three-attempt retry:** original plan → doubled timeouts → fresh re-plan
-- **Self-healing selectors:** DOM similarity matching → attribute-based generation → AI regeneration
-- **Authentication management:** Cookie capture/injection, session verification, auto-re-login
+- **Self-healing selectors:** DOM similarity matching → attribute-based generation → AI regeneration. Healing repairs locators only: an assertion that found its element and failed on content is never healed, a candidate must match exactly one element, and a selector that only names a kind of element (`button`, `[role="button"]`) is rejected. Any healed locator makes the result `NEEDS_REVIEW`.
+- **Writes are opt-in.** Test runs block POST/PUT/PATCH/DELETE by default. Turn on **Allow tests to write to the app** on the Tests tab to let tests create, change and delete data — against a test environment. While it is off, a test that needs a write is reported as `NEEDS_REVIEW`, never `PASS`.
+- **Outcome assertions from observation.** During interactive planning, after a submit, Pathfinder asserts what it saw happen: the write request and its status, the app's own message, the typed value appearing on the page, the new URL. Assertions that only confirm a clicked button is still visible are dropped.
+- **Authentication management:** session verification and re-login by replaying the sign-in steps saved in a preset (typed exactly as written; sign-in is allowed to submit even in a read-only run). Pathfinder does not read the browser's cookie jar.
+- **CAPTCHA and second factor:** not solved. A run that reaches one pauses, brings the tab forward, tells you in the panel, and continues once you are through (5-minute limit).
 - **Preflight checks:** Tab availability, content script health, auth state, cross-origin detection
 - Concurrent execution (1-4 tests in parallel, each in its own tab)
 
 ### Execution Presets
 - Reusable personas with auth context (e.g., "Admin User", "Free Tier Customer")
-- Captured auth cookies for session restoration
 - Setup steps executed before every test in the preset
 - Bind any test to a preset for consistent execution context
 
@@ -281,7 +297,7 @@ Node, where the on-device model does not exist.
 2. Go to **Settings** (gear icon) and configure:
    - **AI Provider:** Choose OpenAI, Anthropic, Google, or Chrome built-in (on-device)
    - **API Key:** Enter your LLM API key (not needed for Chrome built-in — download the model instead)
-   - **Embedding:** Local (free) is selected by default — no extra config needed
+   - **Embedding:** Local (free) is the default for a new install — no extra config needed. An install that already saved settings keeps its choice; check Settings → Embeddings.
 
 ### Workflow
 
@@ -319,6 +335,30 @@ Node, where the on-device model does not exist.
 - Open the **Results** tab for pass/fail dashboard and detailed failure analysis
 - Export as JSON, HTML, or JUnit XML for CI/CD
 
+### Running in CI (no extension, no AI calls)
+
+Tests that have passed in the extension can be replayed unattended in headless Chromium:
+
+1. Tests tab → **More runs** → **Export plans**. This saves a JSON file with each test and the plan that last passed.
+2. In CI:
+   ```bash
+   npx playwright install chromium
+   npm run test:ci -- pathfinder-plans.json --base-url https://staging.example.com --junit results.xml
+   ```
+
+| Option | Effect |
+|---|---|
+| `--base-url <url>` | Run against this origin instead of the recorded one |
+| `--allow-writes` | Let tests send POST/PUT/PATCH/DELETE (blocked by default, as in the extension) |
+| `--fail-on-review` | Exit 1 when a test needs review, not only when one fails |
+| `--grep <text>` | Only tests whose title contains the text |
+| `--junit <file>` / `--json <file>` | Write a report |
+| `--timeout <ms>` | Per-step timeout (default 10000) |
+
+Exit code 0 means every test that ran passed; 1 means a failure (or nothing could run); 2 means bad arguments.
+
+What it does not do: it makes no AI calls, so it cannot plan a test that has never passed (those are listed as skipped), and it does not heal selectors. File upload, conditional, loop and captured-value steps are not supported and fail the test that contains them.
+
 ---
 
 ## Who Benefits from Pathfinder
@@ -328,11 +368,11 @@ Node, where the on-device model does not exist.
 | **Solo developers / indie hackers** | Get E2E test coverage without writing test code or setting up CI infrastructure. Just explore and generate. |
 | **Startup engineering teams** | Ship faster with confidence. Generate tests from one-liners during sprint planning, run them before every deploy. |
 | **Manual QA engineers** | Convert your spreadsheet test cases into automated tests instantly. Paste your manual checks into the One-Line Runner. |
-| **QA leads and managers** | Increase automation coverage from 10-20% to 80%+ without hiring more automation engineers. |
+| **QA leads and managers** | Raise automation coverage without writing each test by hand. How far depends on the app; this repository has not measured it. |
 | **Frontend developers** | Catch regressions in minutes, not days. Self-healing selectors mean tests survive your CSS refactors. |
 | **Product managers** | Write test cases in plain English ("User can create a project") and have them execute as real browser tests. |
 | **DevOps / Platform teams** | JUnit XML export and webhook notifications integrate directly into existing CI/CD pipelines. |
-| **Enterprise QA departments** | Reduce test maintenance costs by 60-80%. Self-healing eliminates the #1 cost driver: brittle selectors. |
+| **Enterprise QA departments** | Fewer tests break on a renamed id or class, and a repaired locator is flagged for a person to confirm. The size of the saving has not been measured here. |
 
 ---
 
@@ -345,7 +385,7 @@ Node, where the on-device model does not exist.
 | **Test authoring** | AI-generated from one-liners or exploration. Minutes per test. | Hand-written code. 30-60 min per test. | Hand-written code. 30-60 min per test. | Hand-written or recorded. 20-45 min per test. |
 | **Infrastructure** | None. Runs in Chrome. | Local or CI runner. Docker for parallelism. | Selenium Hub + browser nodes. Significant DevOps. | Cloud-hosted. Managed but vendor-locked. |
 | **Maintenance** | Self-healing selectors recover from renamed attributes and moved elements; a test whose locator had to be healed is flagged for review rather than silently passed. | Manual selector updates on every UI change. | Same as Playwright + grid maintenance. | Manual selector updates + vendor dashboard management. |
-| **CI/CD integration** | JUnit XML export + webhooks. Drop-in. | Native. Excellent CI support. | Native but complex to configure. | API-based. Good but vendor-specific. |
+| **CI/CD integration** | Headless command-line runner (`npm run test:ci`), JUnit XML and webhooks. | Native. Excellent CI support. | Native but complex to configure. | API-based. Good but vendor-specific. |
 | **Learning curve** | Paste one-liner. Click run. | Learn Playwright API, async patterns, selectors. | Learn Selenium API + grid setup + Docker. | Learn vendor API + dashboard + plan limits. |
 | **Parallel execution** | 1-4 concurrent tabs (local). | Unlimited with CI workers. | Unlimited with grid nodes. | Unlimited (pay per parallel session). |
 | **Application awareness** | Full — knows pages, forms, fields, navigation, docs. | None — works against raw DOM. | None. | None (some offer AI selectors but no app model). |
@@ -358,7 +398,7 @@ Node, where the on-device model does not exist.
 | **LLM API cost** | ~$0.01-0.05 per test generation (GPT-4o). ~$0.002 per healing attempt. Local embeddings are free. | N/A (no AI) or ~$0.01-0.10 per MCP call if using AI | N/A | Included or N/A |
 | **Infrastructure** | $0 (runs in browser) | $0 local / $50-500/mo CI runners | $100-1000/mo for grid | $29-499/mo per plan |
 | **Engineering time (authoring)** | ~5 min/test (one-liner + review) | ~45 min/test (code + debug) | ~45 min/test | ~30 min/test |
-| **Engineering time (maintenance)** | ~0 (self-healing) | ~15 min/test/month (selector fixes) | ~15 min/test/month | ~10 min/test/month |
+| **Engineering time (maintenance)** | Lower, not zero: healed locators need confirming (unmeasured) | ~15 min/test/month (selector fixes) | ~15 min/test/month | ~10 min/test/month |
 | **Headcount** | 0 dedicated automation engineers needed | 1-3 automation engineers | 1-3 + DevOps for grid | 1-2 automation engineers |
 
 ### Example: 200 Test Cases

@@ -3,6 +3,7 @@ import { testCaseDB } from '../../storage/indexed-db';
 import { generateId } from '../../utils/hash';
 import { createLogger } from '../../utils/logger';
 import { confidenceFromFlowStep } from './step-confidence';
+import { urlOfNavigateStep } from '../flow/flow-completion';
 
 const log = createLogger('flow-projection');
 
@@ -83,10 +84,14 @@ function flowStepToExecutionStep(step: FlowStep, order: number): ExecutionStep |
     const isUrl = step.target === 'page-url' || isUrlish(step.value) || isUrlish(step.target);
     return isUrl
       ? { order, action: 'assert', description, assertType: 'url', assertExpected: step.value || step.target || '' }
-      : { order, action: 'assert', description, assertType: 'text', assertExpected: step.target || step.expectedOutcome || '' };
+      : // Asserted against the page: a verify step names what should be shown,
+        // not where. Without a selector the step could not run at all, so every
+        // projected test containing a verify step failed its first two attempts.
+        { order, action: 'assert', description, selector: 'body', assertType: 'text', assertExpected: step.target || step.expectedOutcome || '' };
   }
   if (action === 'navigate') {
-    return step.value ? { order, action: 'navigate', value: step.value, description } : null;
+    const url = step.value || urlOfNavigateStep(step);
+    return url ? { order, action: 'navigate', value: url, description } : null;
   }
   // type / select / check / uncheck / click all need a captured selector to run verbatim.
   if (!action || !step.selector) return null;

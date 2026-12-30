@@ -10,7 +10,7 @@
  * polls, or retries-on-a-hunch. A step that needs a wait is a driver bug.
  *
  * Healing is never silent (§5): each heal is recorded, and a test that leaned on
- * two or more healed locators returns NEEDS_REVIEW instead of PASS.
+ * a healed locator returns NEEDS_REVIEW instead of PASS.
  */
 import type { Driver } from '../driver';
 import type { Assertion, Step, TestIR } from '../ir/test-ir';

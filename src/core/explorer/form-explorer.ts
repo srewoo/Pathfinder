@@ -12,6 +12,7 @@
  * the fields on it, and writes outcomes to the graph. Nothing here knows about
  * the queue, the worker pool, or the page budget.
  */
+import { classifyControl } from './danger-heuristics';
 import type { InteractionGraph, InteractiveElement, FormField, FormSubmissionOutcome } from '../../storage/schemas';
 import { addFormOutcome } from './interaction-graph';
 import { scanFormFields, scanFieldErrors, getPageSnapshot } from './page-scanner';
@@ -127,15 +128,20 @@ export async function exploreFormSubmission(
 }
 
 export function findSubmitButton(elements: InteractiveElement[]): InteractiveElement | undefined {
-  // Priority: submit buttons → buttons with submit-like text
+  // Priority: submit buttons → buttons with submit-like text.
+  //
+  // Every candidate goes through the danger classifier first. "The first submit
+  // button on the page" can be "Delete account" or "Pay now", and form
+  // submission runs with writes enabled, so nothing else would stop the click.
+  const safe = (el: InteractiveElement) => classifyControl(el).risk === 'safe';
   const submitInput = elements.find(
-    (el) => (el.tag === 'button' || el.tag === 'input') && el.type === 'submit' && el.visible
+    (el) => (el.tag === 'button' || el.tag === 'input') && el.type === 'submit' && el.visible && safe(el)
   );
   if (submitInput) return submitInput;
 
-  const submitText = ['submit', 'save', 'create', 'add', 'send', 'register', 'sign up', 'log in', 'login', 'continue', 'next', 'confirm'];
+  const submitText = ['submit', 'save', 'create', 'add', 'register', 'sign up', 'log in', 'login', 'continue', 'next', 'confirm'];
   return elements.find((el) => {
-    if (el.tag !== 'button' || !el.visible) return false;
+    if (el.tag !== 'button' || !el.visible || !safe(el)) return false;
     const text = (el.text ?? '').toLowerCase();
     return submitText.some((st) => text.includes(st));
   });

@@ -10,6 +10,7 @@
  * enforced in the driver cannot be bypassed by a caller, a prompt, or a
  * hallucinated step.
  */
+import { isAssignedInputType, normalizeForInputType } from './typed-values';
 import type {
   ClickOptions,
   Driver,
@@ -51,6 +52,7 @@ import {
   getAccessibilityTree,
   serializeAXTree,
   CDP_MODIFIERS,
+  setResponseListener,
 } from '../core/cdp/cdp-client';
 import {
   countExpr,
@@ -89,6 +91,9 @@ export interface CdpDriverOptions {
   /** Called for every heal (resolution below preferredTier) — §5 forbids silence. */
   onHeal?: (event: { locator: Locator; from: string; to: string }) => void;
 }
+
+/** Responses kept per driver. A single test stays far below this. */
+const MAX_LOGGED_RESPONSES = 5_000;
 
 export function createCdpDriver(opts: CdpDriverOptions): DriverWithCapabilities {
   const { tabId } = opts;
@@ -291,6 +296,26 @@ export function createCdpDriver(opts: CdpDriverOptions): DriverWithCapabilities 
         // pointer interaction.
         const pt = await clickPoint(handle);
         await dispatchClick(tabId, pt.x, pt.y);
+      }
+
+      // Composite controls (date, time, colour, range) take one canonical value
+      // and cannot be typed segment by segment — see drivers/typed-values.ts.
+      const inputType = await evaluate<string | null>(tabId, readExpr(handle.ref, 'attribute', 'type')).catch(() => null);
+      if (isAssignedInputType(inputType)) {
+        const value = normalizeForInputType(inputType ?? '', text);
+        if (value === null) {
+          throw new DriverError(
+            `"${text.slice(0, 40)}" is not a valid value for the ${inputType} field ${describeLocator(loc)}`
+          );
+        }
+        await evaluate(tabId, setValueExpr(handle.ref, value));
+        const landed = await evaluate<string | null>(tabId, readExpr(handle.ref, 'value')).catch(() => null);
+        if (o?.verify !== false && typeof landed === 'string' && landed.toLowerCase() !== value.toLowerCase()) {
+          throw new DriverError(
+            `Value did not land in ${describeLocator(loc)} — field reads "${landed.slice(0, 40)}", expected "${value}"`
+          );
+        }
+        return handle;
       }
 
       if (o?.clear !== false) {
@@ -505,6 +530,24 @@ export function createCdpDriver(opts: CdpDriverOptions): DriverWithCapabilities 
       };
     },
   };
+
+  // Fed from the session's network capture. Bounded: past the cap new responses
+  // are dropped rather than old ones shifted out, because callers slice this log
+  // by position and shifting would silently misalign every later diff.
+  setResponseListener(tabId, (entry) => {
+    if (responses.length >= MAX_LOGGED_RESPONSES) return;
+    const response: NetworkResponse = {
+      requestId: `har-${responses.length}`,
+      url: entry.url,
+      method: entry.method,
+      status: entry.status,
+      statusText: entry.statusText,
+      mimeType: entry.mimeType,
+      durationMs: entry.duration,
+    };
+    responses.push(response);
+    responseCb?.(response);
+  });
 
   // Exposed so the interception wiring in cdp-safety can feed this driver.
   Object.defineProperty(driver, '__internal', {

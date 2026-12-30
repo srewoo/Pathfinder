@@ -8,7 +8,14 @@ import type {
 import type { PlanningMode } from '../planner/test-planner';
 import type { ExecutionServices } from './execution-ports';
 import { runStep, navigateTab } from './action-runner';
-import { initCDPSession, teardownCDPSession, getAXContext } from '../cdp/cdp-session';
+import { initCDPSession, teardownCDPSession, getAXContext, getRunLedger } from '../cdp/cdp-session';
+import {
+  blockedRequestFindings,
+  incompletePlanFinding,
+  uncheckedOutcomeFinding,
+  unverifiedExpectationFinding,
+  type RunFinding,
+} from './run-integrity';
 import { registerHealedSelector } from '../healing/self-healer';
 import { dataRowLabel, rowVariables } from '../test-gen/dataset';
 import { getPageSnapshot } from '../explorer/page-scanner';
@@ -28,6 +35,10 @@ import { runStateOracles } from '../analysis/state-oracles';
 
 import { driverForTab, evaluateInTab } from '../step-executor';
 import { ensureAuthenticated, recoverSessionIfExpired } from './auth-manager';
+import { pauseForHumanChallenge } from './human-pause';
+import { redactRequestBody } from '../analysis/body-redaction';
+import { observedOutcomeAssertions } from '../planner/observed-outcome';
+import { redactUrlForLog } from '../../utils/url-redact';
 import { executeConditionalStep, executeLoopStep, executeCaptureValue, resolveStepVariables } from './step-extensions';
 import { loadGraph as loadGraphForTimeout } from '../explorer/interaction-graph';
 import { configureBudget, BudgetExceededError } from '../budget/budget-guard';
@@ -36,9 +47,18 @@ import { buildPromotedPreplan, promotionUpdate } from './plan-promotion';
 /** Filled by attemptExecution with the plan it ran, once one exists. */
 interface ExecutedPlanSink {
   planSteps?: readonly ExecutionStep[];
+  /** Set when the plan that ran stopped short of the test's goal. */
+  incompleteReason?: string;
+  /** A planner-proposed check that did not hold and was left out. */
+  unverifiedExpectation?: string;
+  /** Outcome assertions written during the run, to be saved with the plan. */
+  observedAssertions?: ExecutionStep[];
 }
 
 const log = createLogger('test-executor');
+
+/** How long a submit is given to produce its outcome before it is judged. */
+const SUBMIT_OUTCOME_WAIT_MS = 900;
 
 /**
  * 3 total attempts:
@@ -211,6 +231,21 @@ export async function executeTest(
       // Only when it took more than one go — a first-attempt pass needs no
       // ledger, and storing a single-entry one on every result is noise.
       if (attemptLedger.length > 1) result.attempts = attemptLedger;
+      // A pass is only worth as much as the run that produced it: requests
+      // Pathfinder itself refused, or a plan cut short, make it NEEDS_REVIEW.
+      if (result.status === 'passed') {
+        const integrity = [
+          ...blockedRequestFindings(getRunLedger(tabId)?.refused() ?? [], options.allowMutations === true),
+          incompletePlanFinding(executed.incompleteReason),
+          unverifiedExpectationFinding(executed.unverifiedExpectation),
+          // Judged on what ran, so an assertion added during the run counts.
+          uncheckedOutcomeFinding(result.steps?.length ? result.steps.map((r) => r.step) : executed.planSteps),
+        ].filter((f): f is RunFinding => f !== undefined);
+        if (integrity.length > 0) {
+          result.oracleFindings = [...(result.oracleFindings ?? []), ...integrity];
+          for (const f of integrity) log.warn(`Run integrity [${f.kind}] "${testCase.title}": ${f.evidence}`);
+        }
+      }
       // Attach HAR entries to the result for network-level debugging
       if (cdpActive) {
         const harEntries = await teardownCDPSession(tabId);
@@ -218,7 +253,9 @@ export async function executeTest(
         if (harEntries.length > 0) {
           // Project the rich CDP HAR shape onto the persisted subset.
           result.harEntries = harEntries.map((e) => ({
-            url: e.url,
+            // Query strings carry tokens and reset codes; the path is what
+            // identifies the endpoint.
+            url: redactUrlForLog(e.url),
             method: e.method,
             status: e.status,
             statusText: e.statusText,
@@ -228,7 +265,8 @@ export async function executeTest(
             // The request body (needed for GraphQL operation identity) and the
             // response SCHEMA survive the projection now. The response body never
             // does — see ADR 001.
-            requestBody: e.requestBody,
+            // Redacted before it reaches disk: a sign-in request body is a password.
+            requestBody: redactRequestBody(e.url, e.requestBody),
             responseSchema: e.responseSchema,
           }));
 
@@ -272,10 +310,17 @@ export async function executeTest(
           }
         }
       }
-      const promoted = result.status === 'passed' && executed.planSteps
+      // An incomplete plan must not be saved as the replay plan: replaying it
+      // would repeat the same half-test with no model left to notice.
+      const promoted = result.status === 'passed' && executed.planSteps && !executed.incompleteReason
         ? promotionUpdate(
             testCase,
-            buildPromotedPreplan({ planSteps: executed.planSteps, stepResults: result.steps, dataRowIndex: options.dataRowIndex })
+            buildPromotedPreplan({
+              planSteps: executed.planSteps,
+              stepResults: result.steps,
+              dataRowIndex: options.dataRowIndex,
+              observedAssertions: executed.observedAssertions,
+            })
           )
         : null;
       if (promoted) log.info(`Saved the passing plan of "${testCase.title}" (${promoted.preplan?.length} steps) for replay`);
@@ -666,6 +711,20 @@ async function attemptExecution(
     }
   }
 
+  // A CAPTCHA or second-factor page in front of the app is something only a
+  // person can clear. Wait for them here instead of planning against it.
+  const pause = await pauseForHumanChallenge(tabId, options.signal).catch(() => null);
+  if (pause?.challenged && !pause.resolved) {
+    return buildErrorResult(
+      testCase,
+      runId,
+      startedAt,
+      `The app is showing a ${pause.challenge?.kind === 'captcha' ? 'CAPTCHA' : 'sign-in verification step'} ` +
+        `that needs a person, and it was not completed in time. Complete it in the app tab and run the test again.`
+    );
+  }
+  if (pause?.challenged) await settleTab(tabId, options.cdpActive, 2000);
+
   // When CDP is active, get accessibility tree for richer planning context
   let axContext: string | undefined;
   if (options.cdpActive) {
@@ -721,6 +780,8 @@ async function attemptExecution(
   // The plan as planned (pre-rewrite), for promotion if the run passes. The IR
   // path above returns first and is deliberately not promoted.
   executed.planSteps = plan.steps;
+  executed.incompleteReason = plan.incompleteReason;
+  executed.unverifiedExpectation = plan.unverifiedExpectation;
 
   // Apply origin rewrite to absolute navigate step values
   const rewrittenSteps = (options.targetOrigin && testCase.startUrl)
@@ -974,8 +1035,16 @@ async function attemptExecution(
     if (stateBefore && result.status === 'passed') {
       try {
         const driver = driverForTab(tabId);
-        const stateAfter = await captureState(driver);
-        const diff = diffState(stateBefore, stateAfter, driver.networkLog());
+        const submitted = (step.action === 'click' || step.action === 'press_key') && isSubmitStep(step);
+        let stateAfter = await captureState(driver);
+        let diff = diffState(stateBefore, stateAfter, driver.networkLog());
+        // A save answers a moment after the click returns. Judging the instant
+        // after reported "nothing was persisted" for requests still in flight.
+        if (submitted && diff.mutatingRequests.length === 0 && diff.newMessages.length === 0 && !diff.navigated) {
+          await new Promise((resolve) => setTimeout(resolve, SUBMIT_OUTCOME_WAIT_MS));
+          stateAfter = await captureState(driver);
+          diff = diffState(stateBefore, stateAfter, driver.networkLog());
+        }
         const findings = runStateOracles(diff, {
           action: step.description || step.action,
           // A saved test is read-only with respect to the network unless the run
@@ -986,6 +1055,28 @@ async function attemptExecution(
         for (const f of findings) {
           oracleFindings.push({ ...f, stepOrder: step.order });
           log.warn(`Oracle [${f.kind}] step ${step.order}: ${f.message} — ${f.evidence}`);
+        }
+
+        // A submit with no check after it: write the check from what the submit
+        // was just seen to do, run it, and keep it in the saved plan so every
+        // later run asserts the same outcome. Skipped when Pathfinder refused a
+        // request in this run — an outcome produced by a blocked write is not
+        // the app's outcome and must not become the expectation.
+        const refusedSoFar = getRunLedger(tabId)?.refused().length ?? 0;
+        if (refusedSoFar === 0 && submitted && steps[stepIndex + 1]?.action !== 'assert') {
+          const observed = observedOutcomeAssertions({
+            step,
+            before: stateBefore,
+            after: stateAfter,
+            diff,
+            priorSteps: steps.slice(0, stepIndex),
+          });
+          observed.forEach((assertion, i) => {
+            const recorded: ExecutionStep = { ...assertion, order: step.order + (i + 1) / 100 };
+            stepResults.push({ step: recorded, status: 'passed', duration: 0 });
+            (executed.observedAssertions ??= []).push(recorded);
+          });
+          if (observed.length > 0) log.info(`Observed outcome: +${observed.length} assertion(s) after step ${step.order}`);
         }
       } catch (err) {
         // An oracle that cannot observe is silent, never fatal: it must not turn a

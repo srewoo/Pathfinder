@@ -182,9 +182,15 @@ describe('the tier refuses what it cannot do', () => {
     driver.onRequest(() => ({ action: 'abort', reason: 'off-origin' }));
     await driver.navigate('api.html');
 
-    // The page's own click swallows the rejection, so assert on what was
-    // recorded: nothing, because the request never completed.
-    await driver.click(fromTestId('create-order'));
+    // Issued from the page and awaited here, with the rejection handled. The
+    // fixture's own click handler does not catch a failed fetch, so driving it
+    // through a click left an unhandled rejection that made the whole command
+    // exit non-zero with every test green.
+    const outcome = await driver.evaluate<string>(
+      "fetch('/api/orders', { method: 'POST' }).then(() => 'completed', (e) => String(e.message))"
+    );
+    expect(outcome).toContain('cannot enforce that boundary');
+    // Nothing recorded, because the request never completed.
     expect(driver.recordedRequests()).toEqual([]);
   });
 });

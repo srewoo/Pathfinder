@@ -63,6 +63,8 @@ vi.mock('../../src/core/executor/action-runner', () => ({
 // returns false so executeTest uses runStep (mocked above).
 // Session lifecycle only — actions live in the CDP driver now (fix.md §3).
 vi.mock('../../src/core/cdp/cdp-session', () => ({
+  getRunLedger: vi.fn().mockReturnValue(null),
+  withSignInWrites: vi.fn((_tabId: number, fn: () => unknown) => fn()),
   initCDPSession: vi.fn().mockResolvedValue(false),
   teardownCDPSession: vi.fn().mockResolvedValue([]),
   getAXContext: vi.fn().mockResolvedValue(undefined),

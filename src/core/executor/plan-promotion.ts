@@ -34,6 +34,12 @@ export interface PromotionContext {
   stepResults: readonly StepResult[];
   /** A data-driven run binds one row's values; saving it would pin that row. */
   dataRowIndex?: number;
+  /**
+   * Outcome assertions the run wrote after a submit that had no check. Unlike
+   * suggested auto-assertions these are saved: they are what the submit was
+   * observed to do, and replaying them is how a later regression is caught.
+   */
+  observedAssertions?: readonly ExecutionStep[];
 }
 
 /**
@@ -64,7 +70,13 @@ export function buildPromotedPreplan(ctx: PromotionContext): ExecutionStep[] | n
     if (healed) step.selector = healed;
     promoted.push(step);
   }
-  return promoted;
+  const taken = new Set(promoted.map((s) => s.order));
+  for (const observed of ctx.observedAssertions ?? []) {
+    if (taken.has(observed.order)) continue;
+    taken.add(observed.order);
+    promoted.push(structuredClone(observed));
+  }
+  return promoted.sort((a, b) => a.order - b.order);
 }
 
 /**

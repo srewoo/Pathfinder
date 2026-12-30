@@ -19,13 +19,14 @@ const DEFAULT_SETTINGS: Settings = {
   maxExplorationDepth: 5,
   maxCrawlPages: 100,
   theme: 'light',
-  useLocalEmbeddings: false,
+  useLocalEmbeddings: true,
   testConcurrency: 1,
   describeImages: false,
   agentMode: true,
   planningMode: 'auto',
   apiKeyStorage: 'persistent',
   redactPii: true,
+  allowTestWrites: false,
   mediaRetentionMb: 200,
 };
 

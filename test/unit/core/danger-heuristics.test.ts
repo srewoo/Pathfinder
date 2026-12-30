@@ -200,3 +200,39 @@ describe('session-ending controls — never clicked, under any setting', () => {
     expect(classifyControl(el({ ariaLabel: 'Switch user' })).risk).toBe('session-ending');
   });
 });
+
+describe('consequential actions', () => {
+  it('given_a_button_that_moves_money_publishes_or_notifies_then_it_is_withheld', () => {
+    for (const text of [
+      'Pay now', 'Buy', 'Place order', 'Complete purchase', 'Transfer', 'Refund', 'Publish', 'Deploy',
+      'Send', 'Send invite', 'Approve', 'Reject', 'Disable', 'Suspend', 'Reset all', 'Unsubscribe',
+    ]) {
+      expect(classifyControl(el({ text })).risk, text).toBe('destructive');
+    }
+  });
+
+  it('given_a_view_control_containing_such_a_word_then_it_stays_safe', () => {
+    for (const text of ['Reset filters', 'Reset', 'Send feedback', 'Release notes', 'Payment history', 'Merge requests', 'Display', 'Payroll']) {
+      expect(classifyControl(el({ text })).risk, text).toBe('safe');
+    }
+  });
+
+  it('given_a_link_labelled_with_such_a_word_then_it_is_navigation_and_safe', () => {
+    expect(classifyControl(el({ text: 'Transfers', href: 'https://app.test/transfers' })).risk).toBe('safe');
+    expect(classifyControl(el({ text: 'Send', href: 'https://app.test/send' })).risk).toBe('safe');
+  });
+
+  it('given_non_english_destructive_or_logout_labels_then_they_are_recognised', () => {
+    expect(classifyControl(el({ text: 'Löschen' })).risk).toBe('destructive');
+    expect(classifyControl(el({ text: 'Supprimer' })).risk).toBe('destructive');
+    expect(classifyControl(el({ text: 'Eliminar cuenta' })).risk).toBe('destructive');
+    expect(classifyControl(el({ text: 'Cerrar sesión' })).risk).toBe('session-ending');
+    expect(classifyControl(el({ text: 'Abmelden' })).risk).toBe('session-ending');
+  });
+
+  it('given_a_word_inside_a_longer_word_then_it_does_not_match', () => {
+    for (const text of ['Banner', 'Sender name', 'Paying customers list', 'Approver']) {
+      expect(classifyControl(el({ text })).risk, text).toBe('safe');
+    }
+  });
+});

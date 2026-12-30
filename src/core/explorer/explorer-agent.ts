@@ -631,6 +631,7 @@ export async function exploreApp(options: ExploreOptions = {}): Promise<ExploreR
     log.info(`"${label}" writes: ${requests.join(', ')} (${outcome})`);
   }
   const safetyHandles: SafetyHandle[] = [];
+  let installFailed = false;
   if (isPolicyEmpty(explorePolicy)) {
     log.warn(
       `Could not resolve an origin from "${startUrl}" — request enforcement is NOT active for this exploration.`
@@ -639,9 +640,20 @@ export async function exploreApp(options: ExploreOptions = {}): Promise<ExploreR
     for (const w of workers) {
       const handle = await installRunSafety(w.tabId, explorePolicy, exploreLedger).catch((err) => {
         log.warn(`Could not install request enforcement on tab ${w.tabId}`, err);
+        installFailed = true;
         return null;
       });
       if (handle) safetyHandles.push(handle);
+    }
+    // Fail closed. A crawl that clicks through an app with no request gate is
+    // not a degraded exploration, it is an unprotected one, and carrying on
+    // behind a log line gave no sign of the difference.
+    if (installFailed) {
+      await Promise.all(safetyHandles.map((h) => h.dispose().catch(() => undefined)));
+      throw new Error(
+        'Exploration stopped: request protection could not be installed on the tab, so writes could not be blocked. ' +
+          'Close DevTools on that tab (only one debugger can attach) and start again.'
+      );
     }
     log.info(
       `Exploration enforcement: ${describePolicy(explorePolicy)} across ${safetyHandles.length} tab(s)`
@@ -713,6 +725,8 @@ export async function exploreApp(options: ExploreOptions = {}): Promise<ExploreR
       queuedUrls.clear();
       for (const entry of decision.checkpoint.frontier) {
         if (visitedUrls.has(entry.url) || queuedUrls.has(entry.url)) continue;
+        // A checkpoint written before the logout guard may still hold one.
+        if (isSessionEndingUrl(entry.url)) continue;
         queue.push({ url: entry.url, depth: entry.depth });
         queuedUrls.add(entry.url);
       }
@@ -729,7 +743,18 @@ export async function exploreApp(options: ExploreOptions = {}): Promise<ExploreR
     }
   }
   /** Reserve a pattern slot and enqueue a URL once. Returns true if enqueued. */
+  const refusedSessionEnding = new Set<string>();
   const tryEnqueue = (url: string, depth: number): boolean => {
+    // The one choke point every discovered URL passes through — links, SPA route
+    // manifests and post-click navigations alike. Route seeding used to bypass
+    // the link filter and walk straight into /logout.
+    if (isSessionEndingUrl(url)) {
+      if (!refusedSessionEnding.has(url)) {
+        refusedSessionEnding.add(url);
+        addWarning(`Not visited, because it would end your session: ${url}`);
+      }
+      return false;
+    }
     if (visitedUrls.has(url) || queuedUrls.has(url)) return false;
     if (!patternTracker.reserve(url)) return false;
     queue.push({ url, depth });
@@ -1755,8 +1780,11 @@ async function dismissModalSafe(tabId: number): Promise<void> {
     if (stillOpen.found) {
       // Try clicking a common close button selector
       const closeSelectors = [
-        'button[aria-label*="close" i]',
-        'button[aria-label*="Close"]',
+        // Exact names only: a substring match also hit "Close account".
+        'button[aria-label="Close" i]',
+        'button[aria-label="Close dialog" i]',
+        'button[aria-label="Close modal" i]',
+        'button[aria-label="Dismiss" i]',
         '.close-button',
         '.btn-close',
         '[data-dismiss="modal"]',

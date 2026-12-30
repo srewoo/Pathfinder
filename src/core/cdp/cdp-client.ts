@@ -8,6 +8,7 @@
  * IMPORTANT: Only one debugger session can be attached to a tab at a time.
  * Call attach() before using any CDP method, and detach() when done.
  */
+import { keyDescriptorFor } from './key-mapping';
 import { inferSchemaFromJson, type InferredSchema } from '../analysis/schema-infer';
 import { redactBody } from '../analysis/body-redaction';
 import { createLogger } from '../../utils/logger';
@@ -157,8 +158,9 @@ export const CDP_MODIFIERS = { Alt: 1, Ctrl: 2, Control: 2, Meta: 4, Cmd: 4, Com
  * (it produces the capital the caller passed).
  */
 export async function dispatchKeyPress(tabId: number, key: string, text?: string, modifiers = 0): Promise<void> {
-  const keyCode = key.length === 1 ? key.toUpperCase().charCodeAt(0) : KEY_CODES[key] ?? 0;
-  const code = key.length === 1 ? `Key${key.toUpperCase()}` : key;
+  const typed = key.length === 1 ? keyDescriptorFor(key) : undefined;
+  const keyCode = typed ? typed.keyCode : KEY_CODES[key] ?? 0;
+  const code = typed ? typed.code : key;
   const chordHeld = (modifiers & ~CDP_MODIFIERS.Shift) !== 0;
   const insert = chordHeld ? '' : key.length === 1 ? text ?? key : KEY_TEXT[key] ?? '';
 
@@ -333,24 +335,44 @@ export async function enableDialogAutoDismiss(tabId: number): Promise<void> {
 }
 
 // Global CDP event handler for dialog auto-dismiss
-const dialogHandlerTabs = new Set<number>();
+/** Tabs whose dialogs are handled, and whether a confirmation may be accepted. */
+const dialogHandlerTabs = new Map<number, { acceptConfirmations: boolean }>();
 
-export function registerDialogHandler(tabId: number): void {
-  dialogHandlerTabs.add(tabId);
+/**
+ * Handle JS dialogs on a tab so they cannot block a run.
+ *
+ * `acceptConfirmations` decides what happens to `confirm` and `prompt`.
+ * Every dialog used to be accepted, which answered "Delete this
+ * project?" with OK on the crawler's behalf. They are now cancelled unless the
+ * run is allowed to change data.  An `alert` has one button and is always closed, and a
+ * `beforeunload` prompt is always allowed to leave.
+ */
+export function registerDialogHandler(tabId: number, options: { acceptConfirmations?: boolean } = {}): void {
+  dialogHandlerTabs.set(tabId, { acceptConfirmations: options.acceptConfirmations === true });
 }
 
 export function unregisterDialogHandler(tabId: number): void {
   dialogHandlerTabs.delete(tabId);
 }
 
-chrome.debugger.onEvent.addListener((source, method) => {
+/** Whether to press OK on a dialog of this type. Exported for tests. */
+export function shouldAcceptDialog(type: string | undefined, acceptConfirmations: boolean): boolean {
+  // Leaving a page is not a change to the app's data, and refusing it would
+  // strand the run on whatever page raised the prompt.
+  return type === 'alert' || type === 'beforeunload' || acceptConfirmations;
+}
+
+chrome.debugger.onEvent.addListener((source, method, rawParams) => {
   if (method === 'Page.javascriptDialogOpening' && source.tabId !== undefined) {
-    if (dialogHandlerTabs.has(source.tabId)) {
-      // Auto-accept the dialog
+    const handler = dialogHandlerTabs.get(source.tabId);
+    if (handler) {
+      const type = (rawParams as { type?: string } | undefined)?.type;
+      const accept = shouldAcceptDialog(type, handler.acceptConfirmations);
+      if (!accept) log.info(`Cancelled a "${type ?? 'unknown'}" dialog on tab ${source.tabId}: this run does not change data`);
       chrome.debugger.sendCommand(
         { tabId: source.tabId },
         'Page.handleJavaScriptDialog',
-        { accept: true }
+        { accept }
       ).catch((err) => log.warn('Failed to dismiss dialog', err));
     }
   }
@@ -459,6 +481,19 @@ export function setBodyRetention(tabId: number, enabled: boolean): void {
 }
 
 const harBuffers = new Map<number, HAREntry[]>();
+
+/** One subscriber per tab: the driver that owns it. */
+const responseListeners = new Map<number, (entry: HAREntry) => void>();
+
+/**
+ * Be told of every response captured on a tab. Passing `undefined` unsubscribes.
+ * A single listener per tab on purpose — a second driver for the same tab
+ * replaces the first, so a released driver cannot keep receiving.
+ */
+export function setResponseListener(tabId: number, listener: ((entry: HAREntry) => void) | undefined): void {
+  if (listener) responseListeners.set(tabId, listener);
+  else responseListeners.delete(tabId);
+}
 /** Entries whose body we intend to read once the response has finished loading. */
 const awaitingBody = new Map<string, { tabId: number; entry: HAREntry }>();
 /** Bodies we meant to read and could not — reported, never silently dropped. */
@@ -646,6 +681,14 @@ chrome.debugger.onEvent.addListener((source, method, rawParams) => {
     const buffer = harBuffers.get(tabId);
     if (buffer) {
       buffer.push(entry);
+      // Told to the tab's driver as it happens. Its network log is what the
+      // state oracles and outcome assertions read; without this it stayed empty
+      // and every "was the server called?" check answered "no".
+      try {
+        responseListeners.get(tabId)?.(entry);
+      } catch (err) {
+        log.debug('Response listener threw', err);
+      }
       // Cap at 500 entries to prevent memory bloat
       if (buffer.length > 500) buffer.shift();
       // Remembered so `loadingFinished` can attach a schema to THIS entry. The body

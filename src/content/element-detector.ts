@@ -1,3 +1,4 @@
+import { labelTextWithoutControls } from '../utils/label-text';
 import type { InteractiveElement, FormField } from '../storage/schemas';
 
 import { walkDOM } from '../utils/dom-walker';
@@ -697,8 +698,8 @@ export function detectFormFields(): FormField[] {
       if (!label) {
         const parentLabel = el.closest('label');
         if (parentLabel) {
-          // Remove the input's own value from the label text
-          label = (parentLabel.textContent ?? '').replace((input as HTMLInputElement).value ?? '', '').trim();
+          // The label's own words, without the text of the control it wraps.
+          label = labelTextWithoutControls(parentLabel);
         }
       }
       if (!label) label = el.getAttribute('aria-label') ?? '';

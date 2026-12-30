@@ -1,4 +1,7 @@
 import type { BackgroundMessage, ContentScriptMessage, SidebarMessage } from './messages';
+import { createLogger } from '../utils/logger';
+
+const log = createLogger('messenger');
 
 const CONTENT_SCRIPT_TIMEOUT_MS = 12000;
 
@@ -120,7 +123,10 @@ export async function pingContentScript(tabId: number): Promise<boolean> {
   try {
     const response = await sendToContentScript<{ type: string }>(tabId, { type: 'PING' }, 3000);
     return response?.type === 'PONG';
-  } catch {
+  } catch (err) {
+    // The reason matters: "not granted", "no injector" and "script failed to
+    // load" all used to surface as the same "cannot reach the page" message.
+    log.warn(`Content script on tab ${tabId} did not answer`, { injectorSet: Boolean(injector), err });
     return false;
   }
 }

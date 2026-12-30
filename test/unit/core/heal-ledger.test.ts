@@ -48,8 +48,9 @@ describe('verdictFor', () => {
     expect(verdictFor(true, 0)).toBe('PASS');
   });
 
-  it('given_a_single_heal_then_it_still_passes', () => {
-    expect(verdictFor(true, 1)).toBe('PASS');
+  it('given_a_single_heal_then_it_needs_review', () => {
+    expect(verdictFor(true, 1)).toBe('NEEDS_REVIEW');
+    expect(verdictFor(true, 0)).toBe('PASS');
   });
 
   it('given_two_healed_locators_then_the_pass_is_downgraded_to_NEEDS_REVIEW', () => {

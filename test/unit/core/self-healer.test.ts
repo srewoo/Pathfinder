@@ -189,7 +189,8 @@ describe('healStep', () => {
     expect(runnerCalls.length).toBeGreaterThan(0);
     for (const [probeStep] of runnerCalls) {
       expect(probeStep.action).toBe('assert');
-      expect(probeStep.assertType).toBe('visible');
+      // Two probes per candidate: it matches exactly one element, and it is visible.
+      expect(['visible', 'exact_count']).toContain(probeStep.assertType);
       expect(probeStep.selector).toBe('button.candidate');
     }
   });

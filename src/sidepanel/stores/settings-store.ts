@@ -71,6 +71,8 @@ interface SettingsState extends Settings {
    */
   setApiBaseUrl: (url: string) => Promise<string | undefined>;
   setRedactPii: (value: boolean) => Promise<void>;
+  /** Let test runs send write requests to the app under test. */
+  setAllowTestWrites: (value: boolean) => Promise<void>;
   setMediaRetentionMb: (mb: number) => Promise<void>;
   saveExecutionPreset: (preset: {
     id?: string;
@@ -100,7 +102,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   maxExplorationDepth: 5,
   maxCrawlPages: 200,
   theme: 'light',
-  useLocalEmbeddings: false,
+  // Local by default: free, offline, and nothing leaves the machine to index.
+  useLocalEmbeddings: true,
   testConcurrency: 1,
   describeImages: false,
   // Off by default: retention stores payloads, and that must be a decision.
@@ -111,6 +114,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   apiKeyStorage: 'persistent' as ApiKeyStorage,
   apiBaseUrl: undefined,
   redactPii: true,
+  allowTestWrites: false,
   mediaRetentionMb: 200,
   testPersonality: 'balanced' as TestPersonalityId,
   customPersonalityPrompt: undefined,
@@ -331,6 +335,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     await get().save();
   },
 
+  setAllowTestWrites: async (allowTestWrites) => {
+    set({ allowTestWrites });
+    await get().save();
+  },
+
   setMediaRetentionMb: async (mb) => {
     set({ mediaRetentionMb: Math.max(MIN_MEDIA_MB, Math.min(MAX_MEDIA_MB, Math.round(mb))) });
     await get().save();
@@ -411,6 +420,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       setApiKeyStorage: _aks,
       setApiBaseUrl: _abu,
       setRedactPii: _rp,
+      setAllowTestWrites: _atw,
       setMediaRetentionMb: _mrm,
       setWebhook: _sw,
       setTestPersonality: _tp,

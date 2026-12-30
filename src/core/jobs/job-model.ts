@@ -51,7 +51,7 @@ export const JobSchema = z.object({
   visited: z.array(z.string()),
   budget: JobBudgetSchema,
   /** Job-specific configuration, opaque here. */
-  config: z.record(z.unknown()).default({}),
+  config: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.number(),
   updatedAt: z.number(),
   /** Set when state is 'failed'. */

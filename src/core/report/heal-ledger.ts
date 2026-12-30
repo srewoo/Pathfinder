@@ -22,8 +22,14 @@ export interface HealEvent {
   to: LocatorTier;
 }
 
-/** Heals at or above this count in one test downgrade it to NEEDS_REVIEW. */
-export const NEEDS_REVIEW_HEAL_THRESHOLD = 2;
+/**
+ * Heals at or above this count in one test downgrade it to NEEDS_REVIEW.
+ *
+ * One, not two. A single healed locator means a step acted on an element other
+ * than the one the test named. That may well be the same control under a new
+ * id, but it is a person's call, and a green tick took that call away.
+ */
+export const NEEDS_REVIEW_HEAL_THRESHOLD = 1;
 
 export type TestVerdict = 'PASS' | 'NEEDS_REVIEW' | 'FAIL';
 
@@ -63,8 +69,8 @@ export function createHealLedger(): HealLedger {
 /**
  * Final verdict for a test.
  *
- * A failure stays a failure regardless of heals. A pass that leaned on two or
- * more healed locators becomes NEEDS_REVIEW: it may be correct, but the evidence
+ * A failure stays a failure regardless of heals. A pass that leaned on a healed
+ * locator becomes NEEDS_REVIEW: it may be correct, but the evidence
  * that it tested what it claims has weakened.
  */
 export function verdictFor(

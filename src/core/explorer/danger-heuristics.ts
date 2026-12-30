@@ -42,6 +42,7 @@ import type { InteractiveElement } from '../../storage/schemas';
  */
 const SESSION_ENDING_WORDS = [
   'logout', 'log out', 'log-out', 'logoff', 'log off',
+  'cerrar sesión', 'cerrar sesion', 'déconnexion', 'se déconnecter', 'abmelden', 'ausloggen', 'terminar sessão', 'esci',
   'signout', 'sign out', 'sign-out',
   'end session', 'close session', 'terminate session', 'kill session',
   'revoke session', 'switch account', 'switch user', 'change user',
@@ -79,7 +80,40 @@ const DESTRUCTIVE_WORDS = [
   'delete', 'remove', 'destroy', 'purge', 'wipe', 'erase', 'discard',
   'cancel subscription', 'close account', 'deactivate', 'terminate',
   'revoke', 'reset password', 'unpublish', 'archive',
+  'empty trash', 'clear all', 'uninstall', 'disconnect', 'unlink', 'factory reset',
+  // Common non-English labels for the same actions.
+  'eliminar', 'borrar', 'supprimer', 'löschen', 'entfernen', 'excluir', 'apagar', 'elimina',
 ];
+
+/**
+ * Words that commit something that cannot be taken back, without destroying
+ * data: money moves, something is published, a person is notified or blocked.
+ *
+ * Missing from the first list, which was written around "delete". A crawler
+ * that will not click Delete but will click "Pay now", "Publish" or "Send
+ * invite" is careful about the wrong half of the problem. The network gate
+ * refuses the write in read-only mode, but with form submission enabled this
+ * list is the only thing between the crawler and the button.
+ */
+const CONSEQUENTIAL_WORDS = [
+  'pay', 'pay now', 'purchase', 'buy', 'buy now', 'place order', 'confirm order', 'complete order',
+  'complete purchase', 'submit payment', 'charge', 'refund', 'withdraw', 'transfer', 'donate',
+  'subscribe', 'unsubscribe', 'upgrade plan', 'downgrade',
+  'publish', 'deploy', 'release', 'go live', 'make public', 'merge',
+  'send', 'invite', 'notify', 'broadcast', 'email all',
+  'approve', 'reject', 'decline', 'disable', 'suspend', 'ban', 'block user', 'lock account',
+  // Bare "Reset" is a form reset and stays clickable; these are not.
+  'transfer ownership', 'reset account', 'reset data', 'reset all', 'reset to defaults', 'reset to default',
+  'pagar', 'comprar', 'payer', 'acheter', 'bezahlen', 'kaufen', 'publicar', 'publier', 'enviar', 'envoyer', 'senden',
+];
+
+/**
+ * Phrases that contain a consequential word but are ordinary view controls.
+ * Without these, "Reset filters" and "Send feedback" would be withheld and the
+ * pages behind them left unmapped.
+ */
+const CONSEQUENTIAL_EXCEPTIONS_RX =
+  /\b(reset\s+(filters?|search|view|zoom|layout|sort(ing)?|columns?|form|table)|release\s+notes?|send\s+feedback|pay(ment)?\s+(history|methods?|settings)|transfer\s+history|purchase\s+(history|orders?)|block\s+(quote|editor)|merge\s+requests?|charge\s+(history|details))\b/i;
 
 /**
  * Icon tokens that mean destruction.
@@ -116,6 +150,15 @@ export function accessibleNameOf(el: InteractiveElement): string {
   return [el.ariaLabel, el.text, el.name, el.testId].filter(Boolean).join(' ').trim();
 }
 
+/**
+ * Whole-word match that also works for non-ASCII labels, where `\b` does not:
+ * "löschen" has no word boundary before "ö" as far as the regex engine knows.
+ */
+function wordRx(word: string): RegExp {
+  const body = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${body}($|[^\\p{L}\\p{N}])`, 'iu');
+}
+
 export function classifyControl(el: InteractiveElement): ControlRisk {
   const name = accessibleNameOf(el).toLowerCase();
   const icons = el.iconClasses ?? [];
@@ -139,7 +182,7 @@ export function classifyControl(el: InteractiveElement): ControlRisk {
 
   for (const word of DESTRUCTIVE_WORDS) {
     // Word-boundary match so "undelete" or "removal notice" do not trip it.
-    if (new RegExp(`\\b${word.replace(/ /g, '\\s+')}\\b`, 'i').test(name)) {
+    if (wordRx(word).test(name)) {
       return { risk: 'destructive', reason: `label "${name.slice(0, 40)}" names a destructive action` };
     }
   }
@@ -147,6 +190,16 @@ export function classifyControl(el: InteractiveElement): ControlRisk {
   for (const icon of icons) {
     if (DESTRUCTIVE_ICON_RX.test(icon)) {
       return { risk: 'destructive', reason: `icon "${icon}" depicts a destructive action` };
+    }
+  }
+
+  // Links navigate; a link labelled "Transfers" or "Send" opens a page. Only
+  // controls that act in place are held back for a consequential word.
+  if (!el.href && !CONSEQUENTIAL_EXCEPTIONS_RX.test(name)) {
+    for (const word of CONSEQUENTIAL_WORDS) {
+      if (wordRx(word).test(name)) {
+        return { risk: 'destructive', reason: `label "${name.slice(0, 40)}" names an action that cannot be undone` };
+      }
     }
   }
 
