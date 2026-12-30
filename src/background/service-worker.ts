@@ -18,6 +18,7 @@ import { createAIClientFromSettings, hasAiAccess } from '../core/ai/client-from-
 import { queryKnowledge } from '../core/knowledge/knowledge-query';
 import { listModels } from '../core/ai/model-catalog';
 import { broadcastToSidebar, sendToContentScript } from '../messaging/messenger';
+import { setHumanChallengeNotifier } from '../core/executor/human-challenge';
 import type { BackgroundMessage } from '../messaging/messages';
 import { guardBackgroundMessage } from '../messaging/message-guard';
 import type { TestCase } from '../storage/schemas';
@@ -130,6 +131,24 @@ let parsedApiSpec: ParsedAPISpec | undefined;
 // Panel placement and teardown. Registered here, at module scope, because MV3
 // listener registrations do not survive worker eviction.
 installPanelLifecycle();
+
+// A run that meets a CAPTCHA or second factor waits for a person; the panel is
+// told so it can say what is needed and where.
+setHumanChallengeNotifier((tabId, state) => {
+  if (state.waiting) {
+    // Bring the tab forward: the person has to act on it, and a background tab
+    // gives them no sign that anything is waiting.
+    chrome.tabs
+      .update(tabId, { active: true })
+      .then((tab) => (tab?.windowId !== undefined ? chrome.windows.update(tab.windowId, { focused: true }) : undefined))
+      .catch(() => undefined);
+  }
+  broadcastToSidebar(
+    state.waiting
+      ? { type: 'HUMAN_ACTION_REQUIRED', payload: { tabId, kind: state.challenge.kind, reason: state.challenge.reason } }
+      : { type: 'HUMAN_ACTION_DONE', payload: { tabId, resolved: state.resolved } }
+  );
+});
 
 chrome.runtime.onMessage.addListener(
   (raw: unknown, sender, sendResponse) => {
@@ -528,6 +547,7 @@ async function handleMessage(
         indexedElementSelection: settings.indexedElementSelection === true,
       }), tabId, {
         planningMode: settings.planningMode ?? 'auto',
+        allowMutations: settings.allowTestWrites === true,
         signal: testSignal,
         targetOrigin: message.payload.targetOrigin,
         onStepResult: (testCaseId, stepOrder, result) => {
@@ -598,6 +618,7 @@ async function handleMessage(
 
       testController = new AbortController();
       const gateSignal = testController.signal;
+      const gateAllowsWrites = (await settingsStorage.get()).allowTestWrites === true;
 
       try {
         const report = await runStabilityGate({
@@ -606,6 +627,7 @@ async function handleMessage(
           signal: gateSignal,
           run: async () =>
             executeTest(testCase, services, tabId, {
+              allowMutations: gateAllowsWrites,
               signal: gateSignal,
               targetOrigin: message.payload.targetOrigin,
             }),
@@ -642,6 +664,7 @@ async function handleMessage(
       broadcastToSidebar({ type: 'TEST_STARTED', payload: { testCaseId: testCase.id } });
 
       executeTest(testCase, services, tabId, {
+        allowMutations: (await settingsStorage.get()).allowTestWrites === true,
         startFromStep: message.payload.startFromStep,
         signal: resumeSignal,
         targetOrigin: message.payload.targetOrigin,
@@ -711,6 +734,7 @@ async function handleMessage(
       }), {
         concurrency,
         planningMode: settings.planningMode ?? 'auto',
+        allowMutations: settings.allowTestWrites === true,
         testCaseIds: message.payload.testCaseIds,
         signal: selectedTestSignal,
         targetOrigin: message.payload.targetOrigin,
@@ -791,6 +815,7 @@ async function handleMessage(
       }), {
         rerunAll,
         concurrency,
+        allowMutations: settings.allowTestWrites === true,
         signal: allTestSignal,
         targetOrigin: message.payload?.targetOrigin,
         onTestStart: (tc) => {

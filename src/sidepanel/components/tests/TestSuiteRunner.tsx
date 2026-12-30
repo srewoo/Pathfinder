@@ -3,6 +3,7 @@ import { MenuButton } from '../shared/MenuButton';
 import { Disclosure } from '../shared/Disclosure';
 import { Button } from '../shared/Button';
 import { useTestStore } from '../../stores/test-store';
+import { useSettingsStore } from '../../stores/settings-store';
 import { sendToBackground } from '../../../messaging/messenger';
 import type { TestCase } from '../../../storage/schemas';
 
@@ -30,6 +31,8 @@ export function TestSuiteRunner({
   onClear,
 }: TestSuiteRunnerProps) {
   const store = useTestStore();
+  const allowWrites = useSettingsStore((s) => s.allowTestWrites === true);
+  const setAllowWrites = useSettingsStore((s) => s.setAllowTestWrites);
   const passed = testCases.filter((tc) => tc.status === 'passed').length;
   const failed = testCases.filter((tc) => tc.status === 'failed' || tc.status === 'error').length;
   const pending = testCases.filter((tc) => tc.status === 'pending').length;
@@ -128,6 +131,26 @@ export function TestSuiteRunner({
           ]}
         />
       </div>
+
+      {/* Writes are a decision, made here where runs start. While off, a test
+          that triggers a save is reported as needing review, never as passed. */}
+      <label className="flex items-start gap-2 cursor-pointer">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4 accent-[var(--warning)]"
+          checked={allowWrites}
+          disabled={isRunning}
+          onChange={(e) => void setAllowWrites(e.target.checked)}
+        />
+        <span className="min-w-0">
+          <span className="block text-xs text-text-primary">Allow tests to write to the app</span>
+          <span className="block text-2xs text-text-muted">
+            {allowWrites
+              ? 'Tests can create, change and delete data. Use a test environment, not production.'
+              : 'Off: saves, creates and deletes are blocked, and any test that needs one is marked “needs review”.'}
+          </span>
+        </span>
+      </label>
 
       {/* Disclosure: most runs use the explored app; the override stays one
           click away and shows itself while set. */}

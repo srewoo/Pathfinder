@@ -1,3 +1,4 @@
+import { labelTextWithoutControls } from '../utils/label-text';
 import { detectInteractiveElements, detectFormFields, extractSameOriginLinks, revealPageContent } from './element-detector';
 import { detectUnscannedFrames } from './frame-coverage';
 import type { FormField, PageAction, DataTable, PageType, FieldError } from '../storage/schemas';
@@ -216,7 +217,7 @@ function detectOpenModal(): { found: boolean; title?: string; content?: string; 
           }
           if (!label) {
             const parentLabel = fieldEl.closest('label');
-            if (parentLabel) label = parentLabel.textContent?.trim() ?? '';
+            if (parentLabel) label = labelTextWithoutControls(parentLabel);
           }
           if (!label) label = fieldEl.getAttribute('aria-label') ?? '';
           if (!label) label = fieldEl.getAttribute('placeholder') ?? '';

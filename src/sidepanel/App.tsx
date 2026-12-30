@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Hand } from 'lucide-react';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { TabNav } from './components/layout/TabNav';
@@ -26,6 +27,8 @@ import { summarizeVerdicts } from '../core/report/result-adapter';
 export function App() {
   const { activeTab, setActiveTab } = useNavigationStore();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** Set while a run is paused on a CAPTCHA or second factor. */
+  const [humanAction, setHumanAction] = useState<{ kind: 'captcha' | 'mfa'; reason: string } | null>(null);
 
   const settings = useSettingsStore();
   const knowledge = useKnowledgeStore();
@@ -152,6 +155,12 @@ export function App() {
         case 'IMPORT_ERROR':
           tests.setImportError(message.payload.error);
           break;
+        case 'HUMAN_ACTION_REQUIRED':
+          setHumanAction({ kind: message.payload.kind, reason: message.payload.reason });
+          break;
+        case 'HUMAN_ACTION_DONE':
+          setHumanAction(null);
+          break;
         case 'EXPAND_COMPLETE':
         case 'EXPAND_ERROR':
           // isExpanding is cleared by the addUserTest() finally block in the store;
@@ -211,6 +220,19 @@ export function App() {
         runState={runState}
       />
       <TabNav active={activeTab} onChange={setActiveTab} counts={tabCounts} />
+      {humanAction && (
+        <div role="alert" className="flex items-start gap-2 px-3 py-2 bg-warning/10 border-b border-warning/30">
+          <Hand size={14} className="text-warning-text flex-shrink-0 mt-0.5" aria-hidden="true" />
+          <p className="text-xs text-text-primary">
+            <span className="font-medium">
+              {humanAction.kind === 'captcha' ? 'Complete the CAPTCHA in the app tab.' : 'Enter your verification code in the app tab.'}
+            </span>{' '}
+            <span className="text-text-secondary">
+              The run is paused because {humanAction.reason}. It continues on its own once you are through, and gives up after 5 minutes.
+            </span>
+          </p>
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto">
         {renderPanel()}
       </div>

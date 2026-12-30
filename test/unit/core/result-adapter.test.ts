@@ -86,8 +86,8 @@ describe('verdictOf', () => {
     expect(verdictOf(result())).toBe('PASS');
   });
 
-  it('given_a_pass_with_one_heal_then_still_PASS', () => {
-    expect(verdictOf(result({ steps: [step({ healingAttempt: heal('#a') })] }))).toBe('PASS');
+  it('given_a_pass_with_one_heal_then_NEEDS_REVIEW', () => {
+    expect(verdictOf(result({ steps: [step({ healingAttempt: heal('#a') })] }))).toBe('NEEDS_REVIEW');
   });
 
   it('given_a_pass_with_two_healed_locators_then_NEEDS_REVIEW', () => {

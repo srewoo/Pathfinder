@@ -103,7 +103,7 @@ const THRESHOLD_HEALING = result({
   steps: [healedStep(1, '#a'), healedStep(2, '#b')],
 });
 
-/** The SAME selector healed twice — one distinct locator, below threshold. */
+/** The SAME selector healed twice — one distinct locator, which is already enough. */
 const REPEATED_SAME_HEAL = result({
   steps: [healedStep(1, '#a'), healedStep(2, '#a')],
 });
@@ -133,7 +133,7 @@ describe('verdictWithReason', () => {
     ['high-severity finding', HIGH_SEVERITY_FINDING, 'NEEDS_REVIEW'],
     ['low-severity finding', LOW_SEVERITY_FINDING, 'PASS'],
     ['two distinct heals', THRESHOLD_HEALING, 'NEEDS_REVIEW'],
-    ['same selector healed twice', REPEATED_SAME_HEAL, 'PASS'],
+    ['same selector healed twice', REPEATED_SAME_HEAL, 'NEEDS_REVIEW'],
     ['legacy pass with a failed step', LEGACY_CONTRADICTORY, 'FAIL'],
     ['resumed run with a skipped prefix', RESUMED_WITH_SKIPPED_PREFIX, 'PASS'],
   ] as const)('given_a_%s_then_the_verdict_is_%s', (_name, input, expected) => {

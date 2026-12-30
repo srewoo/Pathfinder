@@ -32,7 +32,7 @@ export const DomFingerprintSchema = z.object({
   /** Tag name, lowercased. */
   tag: z.string(),
   /** Stable-looking attributes only — never generated/hashed class names. */
-  attrs: z.record(z.string()),
+  attrs: z.record(z.string(), z.string()),
   /** Trimmed, collapsed text content, capped. */
   text: z.string().max(200),
   /** Depth from document root — cheap structural discriminator. */

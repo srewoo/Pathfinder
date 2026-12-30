@@ -7,6 +7,7 @@ import { testCaseDB, testResultDB } from '../../../storage/indexed-db';
 import { flowProvenance, type FlowProvenance } from '../../../core/flow/flow-provenance';
 import { FlowProvenancePanel } from './FlowProvenance';
 import type { Flow } from '../../../storage/schemas';
+import { groupFlows, type FlowGroupId } from '../../../core/flow/flow-groups';
 import { Button } from '../shared/Button';
 import { Badge } from '../shared/Badge';
 import { useTestStore } from '../../stores/test-store';
@@ -25,6 +26,8 @@ export function FlowsPanel() {
   const [generating, setGenerating] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ mode: 'all' | 'selected'; done: number; total: number } | null>(null);
   const [selectedFlowIds, setSelectedFlowIds] = useState<Set<string>>(new Set());
+  /** Groups the user has opened or closed; absent means the group's default. */
+  const [groupOpen, setGroupOpen] = useState<Partial<Record<FlowGroupId, boolean>>>({});
   const { generateTestsForFlow } = useTestStore();
   const learnFlows = useExplorerStore((s) => s.learnFlows);
   const isLearningFlows = useExplorerStore((s) => s.isLearningFlows);
@@ -89,7 +92,29 @@ export function FlowsPanel() {
   const handleGenerateSelected = () =>
     runGeneration('selected', flows.filter((f) => selectedFlowIds.has(f.flowId)));
 
-  const handleGenerateAll = () => runGeneration('all', flows);
+  /** Above this many flows, generating for all of them is confirmed first. */
+  const CONFIRM_GENERATE_ALL_ABOVE = 10;
+  const handleGenerateAll = () => {
+    if (
+      flows.length > CONFIRM_GENERATE_ALL_ABOVE &&
+      !window.confirm(`Generate tests for all ${flows.length} flows? Each flow makes at least one AI call.`)
+    ) {
+      return;
+    }
+    void runGeneration('all', flows);
+  };
+
+  const groups = groupFlows(flows);
+  const workflowFlows = groups.find((g) => g.id === 'workflows')?.flows ?? [];
+  const handleGenerateWorkflows = () => runGeneration('all', workflowFlows);
+
+  const selectGroup = (ids: string[]) =>
+    setSelectedFlowIds((prev) => {
+      const next = new Set(prev);
+      const allIn = ids.every((id) => next.has(id));
+      for (const id of ids) allIn ? next.delete(id) : next.add(id);
+      return next;
+    });
 
   const handleDeleteSelected = async () => {
     const ids = Array.from(selectedFlowIds);
@@ -237,18 +262,34 @@ export function FlowsPanel() {
               : 'Generate tests'}
         </Button>
 
+        {/* With nothing ticked, the primary action covers the workflows only:
+            the flows worth an AI call, and a bounded number of them. */}
+        {selectedFlowIds.size === 0 && workflowFlows.length > 0 && workflowFlows.length < flows.length && (
+          <Button
+            variant="primary"
+            size="xs"
+            loading={progress?.mode === 'all'}
+            icon={<Wand2 size={14} />}
+            onClick={handleGenerateWorkflows}
+            disabled={isGenerating}
+            title="Generate test cases for the workflow flows"
+          >
+            {progress?.mode === 'all'
+              ? `Generating ${progress.done}/${progress.total}…`
+              : `Generate for workflows (${workflowFlows.length})`}
+          </Button>
+        )}
+
         <Button
-          variant={selectedFlowIds.size > 0 ? 'secondary' : 'primary'}
+          variant={selectedFlowIds.size === 0 && workflowFlows.length === flows.length ? 'primary' : 'secondary'}
           size="xs"
-          loading={progress?.mode === 'all'}
+          loading={progress?.mode === 'all' && workflowFlows.length === flows.length}
           icon={<Wand2 size={14} />}
           onClick={handleGenerateAll}
           disabled={isGenerating}
-          title="Generate test cases for all flows"
+          title="Generate test cases for every flow"
         >
-          {progress?.mode === 'all'
-            ? `Generating ${progress.done}/${progress.total}…`
-            : 'Generate all tests'}
+          {`Generate all (${flows.length})`}
         </Button>
 
         <Button
@@ -264,8 +305,34 @@ export function FlowsPanel() {
       </div>
 
       {/* Flow list */}
-      <div className="space-y-1.5">
-        {flows.map((flow) => {
+      {groups.map((group) => {
+        const open = groupOpen[group.id] ?? group.defaultOpen;
+        const ids = group.flows.map((f) => f.flowId);
+        const selectedInGroup = ids.filter((id) => selectedFlowIds.has(id)).length;
+        return (
+      <section key={group.id} aria-label={group.title} className="space-y-1.5">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setGroupOpen((prev) => ({ ...prev, [group.id]: !open }))}
+            className="flex-1 flex items-center gap-1.5 min-h-8 text-left min-w-0"
+          >
+            {open ? <ChevronDown size={14} className="text-text-muted flex-shrink-0" /> : <ChevronRight size={14} className="text-text-muted flex-shrink-0" />}
+            <span className="text-xs font-medium text-text-primary">{group.title}</span>
+            <span className="font-mono text-2xs text-text-muted">{group.flows.length}</span>
+            <span className="text-2xs text-text-muted truncate">{group.hint}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => selectGroup(ids)}
+            disabled={isGenerating}
+            className="h-8 px-2 rounded text-2xs text-text-secondary hover:text-text-primary hover:bg-surface-3 flex-shrink-0"
+          >
+            {selectedInGroup === ids.length ? 'Deselect group' : selectedInGroup > 0 ? `Select group (${selectedInGroup}/${ids.length})` : 'Select group'}
+          </button>
+        </div>
+        {open && group.flows.map((flow) => {
           const isExpanded = expanded.has(flow.flowId);
           const isThisGenerating = generating === flow.flowId;
           const isSelected = selectedFlowIds.has(flow.flowId);
@@ -401,7 +468,9 @@ export function FlowsPanel() {
             </div>
           );
         })}
-      </div>
+      </section>
+        );
+      })}
     </div>
   );
 }

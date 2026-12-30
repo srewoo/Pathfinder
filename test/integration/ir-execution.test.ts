@@ -127,7 +127,7 @@ describe('failures stop the run and are attributable', () => {
 });
 
 describe('heal reporting (§5)', () => {
-  it('given_one_healed_locator_then_it_still_passes_but_the_heal_is_recorded', async () => {
+  it('given_one_healed_locator_then_it_needs_review_and_the_heal_is_recorded', async () => {
     // testid absent, semantic present → resolution degrades one tier.
     const page = loginPage().map((e) => (e.id === 'email' ? { ...e, testid: undefined } : e));
     const driver = createFakeDriver({ elements: page });
@@ -152,7 +152,8 @@ describe('heal reporting (§5)', () => {
     });
 
     const result = await executeIR(driver, ir, { healLedger: ledger, now: () => 100 });
-    expect(result.verdict).toBe('PASS');
+    // One heal is enough: the step acted on something other than what was named.
+    expect(result.verdict).toBe('NEEDS_REVIEW');
     expect(result.healedLocatorCount).toBe(1);
     expect(ledger.forTest('login-happy')).toHaveLength(1);
     expect(ledger.events()[0].from).toBe('testid');

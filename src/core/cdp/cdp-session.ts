@@ -53,7 +53,8 @@ export async function initCDPSession(
   try {
     await attach(tabId);
     await enableDialogAutoDismiss(tabId);
-    registerDialogHandler(tabId);
+    // A confirmation is only answered "OK" when the run may change data.
+    registerDialogHandler(tabId, { acceptConfirmations: safety?.allowMutations === true });
     await startHARCapture(tabId);
 
     // §7: enforcement is part of opening a session, not an option a caller
@@ -136,6 +137,26 @@ export function getRunPolicy(tabId: number): OriginPolicy | null {
 /** True when interception is genuinely active — not merely configured. */
 export function isEnforcementActive(tabId: number): boolean {
   return runSafety.get(tabId)?.handle !== null && runSafety.has(tabId);
+}
+
+/**
+ * Run `fn` with writes permitted on this tab's run, then restore the policy.
+ *
+ * For signing in only. The policy object is the one the request gate reads on
+ * every request, so the change takes effect immediately and is undone in
+ * `finally` even when the sign-in throws. Origins are not widened.
+ */
+export async function withSignInWrites<T>(tabId: number, fn: () => Promise<T>): Promise<T> {
+  const policy = runSafety.get(tabId)?.policy;
+  if (!policy || policy.allowMutations) return fn();
+  policy.allowMutations = true;
+  log.info(`Writes permitted on tab ${tabId} for sign-in`);
+  try {
+    return await fn();
+  } finally {
+    policy.allowMutations = false;
+    log.info(`Sign-in finished on tab ${tabId} — writes blocked again`);
+  }
 }
 
 /** Tear down the session and return the captured HAR. Safe to call twice. */

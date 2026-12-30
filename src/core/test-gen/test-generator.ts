@@ -1,5 +1,5 @@
 import type { AIClientInterface } from '../ai/ai-client';
-import type { TestCase, Flow, TestPersonalityId, PageNode, FormField } from '../../storage/schemas';
+import type { TestCase, Flow, TestPersonalityId, PageNode, FormField, InteractionGraph } from '../../storage/schemas';
 import { PROMPTS } from '../ai/prompt-templates';
 import { parseJSON, isTestsResponseShape } from '../ai/validators';
 import { searchByText, formatSearchResults } from '../knowledge/vector-search';
@@ -54,12 +54,18 @@ export async function generateTestsForFlow(
   });
 
   const [knowledgeResults, graph] = await Promise.all([
+    // Docs are optional context. An embedding failure (no model access, offline)
+    // must degrade to "no docs", not abort generation after the projection ran —
+    // that left every flow with one positive test and no explanation.
     searchByText(
       `${flow.name} ${flow.description}`,
       (texts) => aiClient.embed(texts),
       5,
       { useAIReranker: true, aiClient }
-    ),
+    ).catch((err) => {
+      log.warn('Knowledge lookup failed — generating without documentation context', err);
+      return [] as Awaited<ReturnType<typeof searchByText>>;
+    }),
     loadGraphForGeneration(),
   ]);
   const context = formatSearchResults(knowledgeResults);
@@ -184,10 +190,14 @@ export async function generateTestsForFlow(
   }
 
   // Generate deterministic constraint-based boundary tests from form field metadata
-  if (rawFormFields.length > 0) {
+  // Boundary tests are derived only from the form THIS flow uses. The prompt
+  // context above deliberately spans several relevant pages; reusing it here
+  // produced "Tasks" tests that typed into the Projects and Settings forms.
+  const ownFields = fieldsOfFlow(flow, graph);
+  if (ownFields.length > 0) {
     // Collect all observed form outcomes to ground assertions in real selectors
     const allFormOutcomes = graph?.nodes.flatMap((n) => n.formOutcomes ?? []) ?? [];
-    const constraintSpecs = deriveConstraintTests(rawFormFields, flow.name, allFormOutcomes);
+    const constraintSpecs = deriveConstraintTests(ownFields, flow.name, allFormOutcomes);
     const CONSTRAINT_CAP = 25;
     const constraintTests = await saveConstraintTests(
       constraintSpecs.slice(0, CONSTRAINT_CAP),
@@ -214,6 +224,30 @@ export async function generateTestsForFlow(
   const constraintCount = saved.length - parsed.length - projectedTests.length;
   log.info(`Generated ${saved.length} total tests (${projectedTests.length} projected + ${parsed.length} AI + ${constraintCount} constraint) for flow "${flow.name}"`);
   return saved;
+}
+
+/**
+ * The form fields a flow actually works with.
+ *
+ * Fields on the pages whose fields the flow's steps name by selector; failing
+ * that, the fields on the flow's start page. Empty when neither identifies a
+ * form — no boundary tests is better than boundary tests for another page.
+ */
+export function fieldsOfFlow(flow: Pick<Flow, 'steps' | 'startUrl'>, graph: InteractionGraph | undefined): FormField[] {
+  if (!graph) return [];
+  const used = new Set(flow.steps.map((s) => s.selector).filter((s): s is string => Boolean(s)));
+  const byStep = graph.nodes.filter((n) => (n.formFields ?? []).some((f) => used.has(f.selector)));
+  const nodes = byStep.length > 0 ? byStep : graph.nodes.filter((n) => flow.startUrl !== undefined && n.url === flow.startUrl);
+  const seen = new Set<string>();
+  const fields: FormField[] = [];
+  for (const node of nodes) {
+    for (const field of node.formFields ?? []) {
+      if (seen.has(field.selector)) continue;
+      seen.add(field.selector);
+      fields.push(field);
+    }
+  }
+  return fields;
 }
 
 /**

@@ -57,8 +57,8 @@
       <h2 id="publisher-h">Who publishes Pathfinder</h2>
       <div class="callout callout--todo">
         <p class="callout__title">To be completed before publishing</p>
-        <p>Publisher or company name: <strong>[PUBLISHER NAME - TO BE FILLED IN]</strong></p>
-        <p>Privacy contact: <strong>[CONTACT EMAIL OR URL - TO BE FILLED IN]</strong></p>
+        <p>Publisher or company name: <strong>Sharaj Rewoo</strong> (<span class="mono">github.com/srewoo</span>)</p>
+        <p>Privacy contact: <strong><a href="mailto:srewoo@gmail.com">srewoo@gmail.com</a></strong></p>
         <p>No publisher name or contact address was available to state. Do not publish this page with these placeholders.</p>
       </div>
     </section>
@@ -119,7 +119,7 @@
             <tr>
               <th scope="row">The app under test</th>
               <td>When you explore or run tests, and when an execution preset has an auth check URL.</td>
-              <td>The browser requests pages and data as it normally does. Pathfinder blocks write requests during runs (see the help page). The auth check URL is requested with your cookies.</td>
+              <td>The browser requests pages and data as it normally does. Pathfinder blocks write requests (POST, PUT, PATCH, DELETE) during runs unless you turn on <em>Allow tests to write to the app</em> on the Tests tab; sign-in steps you saved in a preset are allowed to submit so a session can be established. The auth check URL is requested with your cookies.</td>
             </tr>
           </tbody>
         </table>
@@ -170,7 +170,7 @@
             <tr><th scope="row">Execution presets</th><td>Extension storage (local)</td><td>Names, start URLs, setup steps, session check selectors. Older versions could store captured session cookies in a preset; that capture was removed, but cookies already saved stay until you delete the preset.</td></tr>
             <tr><th scope="row">Crawled documents and their embedding vectors</th><td>IndexedDB</td><td>Text from the documentation sites you crawled.</td></tr>
             <tr><th scope="row">Exploration graph and snapshots</th><td>IndexedDB</td><td>Page URLs, element text and selectors, form fields, and observed write endpoints from your app. This can include personal data visible on those pages.</td></tr>
-            <tr><th scope="row">Flows, test cases, plans, test runs, results</th><td>IndexedDB</td><td>Includes step values, error messages, and healing records. Screenshots and screencast frames are stored with results, up to a cap (default 200 MB, adjustable in Settings). The oldest results lose their media first. Verdicts, steps and errors are kept.</td></tr>
+            <tr><th scope="row">Flows, test cases, plans, test runs, results</th><td>IndexedDB</td><td>Includes step values, error messages, and healing records. For each network request a run made, the address (with sensitive query values removed), method, status and the shape of the response are kept. Request bodies are redacted before they are stored: passwords, tokens, emails and similar fields are masked, GraphQL variables are dropped, and a body that cannot be inspected is replaced by a marker. Screenshots and screencast frames are stored with results, up to a cap (default 200 MB, adjustable in Settings). The oldest results lose their media first. Verdicts, steps and errors are kept.</td></tr>
             <tr><th scope="row">Job state and run artifacts</th><td>IndexedDB</td><td>Progress of long jobs, and per-run records such as the heal log and the list of refused write requests.</td></tr>
             <tr><th scope="row">API response schemas (baselines), exploration checkpoints, analysis reports, token and cost counters</th><td>Extension storage (local)</td><td>Used to compare runs and resume an exploration.</td></tr>
             <tr><th scope="row">Response bodies</th><td>Extension storage (local)</td><td>Off by default. If you turn on <em>Retain API response bodies</em>: redacted bodies of the app's API responses, up to 50 per run, deleted after 24 hours or when you turn the option off. Never included in exports.</td></tr>
@@ -229,7 +229,7 @@
     <section id="changes" aria-labelledby="changes-h">
       <h2 id="changes-h">Changes and contact</h2>
       <p>When this policy changes, the date at the top changes with it. Changes to what data leaves your device should be accompanied by a change to this page in the same release.</p>
-      <p>Contact: <strong>[CONTACT EMAIL OR URL - TO BE FILLED IN]</strong></p>
+      <p>Contact: <strong><a href="mailto:srewoo@gmail.com">srewoo@gmail.com</a></strong></p>
     </section>
   </main>
 </div>

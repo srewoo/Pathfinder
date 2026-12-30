@@ -7,6 +7,7 @@ import type {
   FormField,
   FormSubmissionOutcome,
 } from '../../storage/schemas';
+import { isSessionEndingUrl } from '../explorer/danger-heuristics';
 
 /**
  * Phase 1 of the graph-first flow design (see ADR/discussion): the interaction
@@ -139,51 +140,53 @@ function fieldLabel(f: FormField): string {
 function enumerateNavigationPaths(graph: InteractionGraph): FlowDraft[] {
   if (graph.edges.length === 0) return [];
 
+  const nodeByUrl = new Map(graph.nodes.map((n) => [n.url, n]));
   const adjacency = new Map<string, PageEdge[]>();
   const inDegree = new Map<string, number>();
   for (const node of graph.nodes) inDegree.set(node.url, 0);
   for (const edge of graph.edges) {
+    // Only walk into pages that were actually mapped (an unvisited destination
+    // would yield an ungrounded stub), and never into one that ends the session
+    // or that answered with an error page.
+    const dest = nodeByUrl.get(edge.to);
+    if (!dest || dest.isErrorPage || isSessionEndingUrl(edge.to)) continue;
     (adjacency.get(edge.from) ?? adjacency.set(edge.from, []).get(edge.from)!).push(edge);
     inDegree.set(edge.to, (inDegree.get(edge.to) ?? 0) + 1);
   }
 
-  // Entry points = pages nothing links INTO (true sources). Fall back to all
-  // pages with outgoing edges if the graph is fully cyclic (no sources).
-  let entries = graph.nodes.filter((n) => (inDegree.get(n.url) ?? 0) === 0 && adjacency.has(n.url));
-  if (entries.length === 0) entries = graph.nodes.filter((n) => adjacency.has(n.url));
+  // One flow per reachable page, by its SHORTEST route from an entry point.
+  //
+  // This used to emit every simple path up to four hops. With a global nav bar
+  // every page links to every other, so a 4-page app produced ~80 flows that
+  // were permutations of the same four clicks. "Can each page be reached, and
+  // does it load" is the property worth testing; the order pages were visited
+  // in on the way there is not.
+  //
+  // Roots: true sources first (nothing links into them), then the first mapped
+  // page (where exploration started), then any page still unreached.
+  const roots = [
+    ...graph.nodes.filter((n) => (inDegree.get(n.url) ?? 0) === 0 && adjacency.has(n.url)),
+    ...graph.nodes.filter((n) => adjacency.has(n.url)),
+  ];
 
-  const nodeByUrl = new Map(graph.nodes.map((n) => [n.url, n]));
   const drafts: FlowDraft[] = [];
-  const seenPaths = new Set<string>();
-
-  const dfs = (current: string, visited: Set<string>, hops: PageEdge[]): void => {
-    if (drafts.length >= MAX_NAV_PATHS) return;
-    if (hops.length >= 1) {
-      const pathSig = hops.map((h) => h.selector).join('|');
-      if (!seenPaths.has(pathSig)) {
-        seenPaths.add(pathSig);
-        const draft = navPathToDraft(hops, nodeByUrl);
+  const reached = new Set<string>();
+  for (const root of roots) {
+    if (reached.has(root.url)) continue;
+    reached.add(root.url);
+    const queue: Array<{ url: string; hops: PageEdge[] }> = [{ url: root.url, hops: [] }];
+    while (queue.length > 0 && drafts.length < MAX_NAV_PATHS) {
+      const { url, hops } = queue.shift()!;
+      if (hops.length >= MAX_PATH_DEPTH) continue;
+      for (const edge of adjacency.get(url) ?? []) {
+        if (reached.has(edge.to)) continue;
+        reached.add(edge.to);
+        const path = [...hops, edge];
+        const draft = navPathToDraft(path, nodeByUrl);
         if (draft) drafts.push(draft);
+        queue.push({ url: edge.to, hops: path });
       }
     }
-    if (hops.length >= MAX_PATH_DEPTH) return;
-    for (const edge of adjacency.get(current) ?? []) {
-      if (visited.has(edge.to)) continue; // no cycles
-      // Only walk into pages that were actually mapped. A single-page (or
-      // truncated) run records outgoing links as edges without ever visiting
-      // their destinations — building a "Navigate → X" flow for a page we never
-      // explored yields an ungrounded stub, so skip those edges entirely.
-      if (!nodeByUrl.has(edge.to)) continue;
-      visited.add(edge.to);
-      dfs(edge.to, visited, [...hops, edge]);
-      visited.delete(edge.to);
-      if (drafts.length >= MAX_NAV_PATHS) return;
-    }
-  };
-
-  for (const entry of entries) {
-    if (drafts.length >= MAX_NAV_PATHS) break;
-    dfs(entry.url, new Set([entry.url]), []);
   }
 
   return drafts;

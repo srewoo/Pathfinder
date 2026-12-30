@@ -10,12 +10,15 @@
  * authenticates by performing a real login, never by borrowing the user's
  * session.
  */
-import type { AuthCookie, ExecutionPreset, ExecutionStep } from '../../storage/schemas';
+import type { AuthCookie, ExecutionPreset } from '../../storage/schemas';
 import { executionPresetStorage } from '../../storage/chrome-storage';
 import { runStep } from './action-runner';
 import { isAttached, waitForNetworkIdle, waitForDomSettle } from '../cdp/cdp-client';
 import { injectCookies } from '../cookie-port';
 import { createLogger } from '../../utils/logger';
+import { parseSetupStep } from './setup-step-parser';
+import { pauseForHumanChallenge } from './human-pause';
+import { withSignInWrites } from '../cdp/cdp-session';
 
 const log = createLogger('auth-manager');
 
@@ -193,79 +196,44 @@ export async function replayLogin(
     }
   }
 
-  // Execute each setup step as a basic action
-  for (let i = 0; i < preset.setupSteps.length; i++) {
-    const stepDesc = preset.setupSteps[i];
-    const step = parseSetupStep(stepDesc, i);
-
-    try {
-      const result = await runStep(step, tabId);
-      if (result.status === 'failed') {
-        log.warn(`Login step ${i + 1} failed: ${result.error}`);
+  // Signing in is a POST. These are steps the user wrote into the preset, so
+  // they are allowed to write even when the run itself is read-only; the
+  // permission ends when the replay does.
+  const stepsRan = await withSignInWrites(tabId, async () => {
+    for (let i = 0; i < preset.setupSteps!.length; i++) {
+      const step = parseSetupStep(preset.setupSteps![i], i);
+      try {
+        const result = await runStep(step, tabId);
+        if (result.status === 'failed') {
+          // A CAPTCHA or code prompt in the way explains the failure and can be
+          // cleared by a person; the same step is then tried once more.
+          const pause = await pauseForHumanChallenge(tabId);
+          if (!pause.challenged || !pause.resolved) {
+            log.warn(`Login step ${i + 1} failed: ${result.error}`);
+            return false;
+          }
+          const retry = await runStep(step, tabId).catch(() => null);
+          // The person may have completed this step themselves; a retry that
+          // fails afterwards is not, by itself, a failed login.
+          if (retry?.status === 'failed') log.info(`Login step ${i + 1} skipped after the manual step`);
+        }
+        await settle(tabId, 500);
+      } catch (err) {
+        log.warn(`Login step ${i + 1} threw: ${err}`);
         return false;
       }
-      await settle(tabId, 500);
-    } catch (err) {
-      log.warn(`Login step ${i + 1} threw: ${err}`);
-      return false;
     }
-  }
+    // Wait for page to settle after login (auth redirect + session XHRs).
+    await settle(tabId, 2000);
+    // A second factor usually appears only after the password is accepted.
+    const pause = await pauseForHumanChallenge(tabId);
+    if (pause.challenged && !pause.resolved) return false;
+    if (pause.challenged) await settle(tabId, 2000);
+    return true;
+  });
 
-  // Wait for page to settle after login (auth redirect + session XHRs).
-  await settle(tabId, 2000);
-  log.info('Login replay completed');
-  return true;
-}
-
-/**
- * Parse a natural language setup step into a basic ExecutionStep.
- * Supports simple formats like:
- *   "Click #login-button"
- *   "Type admin@example.com into #email"
- *   "Navigate to /dashboard"
- *   "Wait 2000"
- */
-function parseSetupStep(description: string, order: number): ExecutionStep {
-  const lower = description.toLowerCase().trim();
-
-  // "click <selector>"
-  const clickMatch = lower.match(/^click\s+(.+)$/);
-  if (clickMatch) {
-    return { order, action: 'click', selector: clickMatch[1].trim(), description };
-  }
-
-  // "type <value> into <selector>"
-  const typeMatch = lower.match(/^type\s+(.+?)\s+into\s+(.+)$/);
-  if (typeMatch) {
-    return { order, action: 'type', value: typeMatch[1].trim(), selector: typeMatch[2].trim(), description };
-  }
-
-  // "navigate to <url>"
-  const navMatch = lower.match(/^navigate\s+to\s+(.+)$/);
-  if (navMatch) {
-    return { order, action: 'navigate', value: navMatch[1].trim(), description };
-  }
-
-  // "wait <ms>"
-  const waitMatch = lower.match(/^wait\s+(\d+)$/);
-  if (waitMatch) {
-    return { order, action: 'wait', timeout: parseInt(waitMatch[1], 10), description };
-  }
-
-  // "press <key>"
-  const pressMatch = lower.match(/^press\s+(.+)$/);
-  if (pressMatch) {
-    return { order, action: 'press_key', key: pressMatch[1].trim(), description };
-  }
-
-  // "select <value> in <selector>"
-  const selectMatch = lower.match(/^select\s+(.+?)\s+in\s+(.+)$/);
-  if (selectMatch) {
-    return { order, action: 'select', value: selectMatch[1].trim(), selector: selectMatch[2].trim(), description };
-  }
-
-  // Default: treat entire string as a click on a selector
-  return { order, action: 'click', selector: description, description };
+  if (stepsRan) log.info('Login replay completed');
+  return stepsRan;
 }
 
 // ---------------------------------------------------------------------------

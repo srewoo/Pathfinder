@@ -121,3 +121,55 @@ export function redactBody(body: string, options: RedactOptions = {}): Redaction
   }
   return { body: text, redactedCount: counter.n, truncated };
 }
+
+// ── Request bodies ──────────────────────────────────────────────────────────
+
+/** Stored in place of a body that could not be inspected, so "a body was sent" stays true. */
+export const OMITTED_REQUEST_BODY = '«body omitted»';
+const GRAPHQL_QUERY_KEEP = 300;
+
+/**
+ * What may be persisted of a REQUEST body.
+ *
+ * Request bodies used to be stored verbatim with every test result. A sign-in
+ * request body is the user's password. Two things downstream need from it:
+ * whether a body was sent at all (contract checks), and, for GraphQL, which
+ * operation it was. Neither needs the values.
+ *
+ *   GraphQL        → operation name and the head of the query; never variables
+ *   JSON           → the same key and value redaction as response bodies
+ *   form-encoded   → sensitive keys masked, the rest kept
+ *   anything else  → a marker that a body existed
+ */
+export function redactRequestBody(url: string, body: string | undefined): string | undefined {
+  if (body === undefined || body === '') return undefined;
+
+  if (/graphql/i.test(url)) {
+    try {
+      const parsed = JSON.parse(body) as { operationName?: unknown; query?: unknown };
+      return JSON.stringify({
+        operationName: typeof parsed.operationName === 'string' ? parsed.operationName : undefined,
+        query: typeof parsed.query === 'string' ? parsed.query.slice(0, GRAPHQL_QUERY_KEEP) : undefined,
+      });
+    } catch {
+      return OMITTED_REQUEST_BODY;
+    }
+  }
+
+  const json = redactBody(body, { maxBytes: 4 * 1024 });
+  if (json) return json.body;
+
+  // application/x-www-form-urlencoded: only when every pair parses as key=value.
+  if (/^[^=&\s]+=[^&]*(&[^=&\s]+=[^&]*)*$/.test(body) && body.length <= 4 * 1024) {
+    const params = new URLSearchParams(body);
+    const out = new URLSearchParams();
+    for (const [key, value] of params.entries()) {
+      const secret =
+        SENSITIVE_KEY_RX.test(key) || SENSITIVE_VALUE_PATTERNS.some(({ rx }) => rx.test(value));
+      out.set(key, secret ? MASK : value.slice(0, DEFAULTS.maxStringLength));
+    }
+    return out.toString();
+  }
+
+  return OMITTED_REQUEST_BODY;
+}

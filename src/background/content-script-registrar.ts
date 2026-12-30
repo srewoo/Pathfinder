@@ -36,8 +36,23 @@ async function grantedOrigins(): Promise<string[]> {
   return origins.filter((pattern) => /^https?:\/\//.test(pattern));
 }
 
+/**
+ * Syncs run one at a time.
+ *
+ * Worker start, `onInstalled` and every permission change each ask for a sync,
+ * and several arrive together at startup. Run concurrently they interleave —
+ * one unregisters what another just registered, or both register and the second
+ * fails on the duplicate id — and the script can end up registered for nothing.
+ */
+let syncQueue: Promise<void> = Promise.resolve();
+
 /** Make the registered script's match list equal the current grants. */
-export async function syncRegisteredContentScript(): Promise<void> {
+export function syncRegisteredContentScript(): Promise<void> {
+  syncQueue = syncQueue.then(syncOnce, syncOnce);
+  return syncQueue;
+}
+
+async function syncOnce(): Promise<void> {
   try {
     const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [SCRIPT_ID] });
     if (existing.length > 0) await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] });

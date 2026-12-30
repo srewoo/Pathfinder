@@ -62,6 +62,8 @@ vi.mock('../../src/core/executor/action-runner', () => ({
 }));
 
 vi.mock('../../src/core/cdp/cdp-session', () => ({
+  getRunLedger: vi.fn().mockReturnValue(null),
+  withSignInWrites: vi.fn((_tabId: number, fn: () => unknown) => fn()),
   initCDPSession: vi.fn().mockResolvedValue(false),
   teardownCDPSession: vi.fn().mockResolvedValue([]),
   getAXContext: vi.fn().mockResolvedValue(undefined),

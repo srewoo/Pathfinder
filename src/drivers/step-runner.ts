@@ -18,7 +18,7 @@ import type { ExecutionStep } from '../storage/schemas';
 import type { Driver } from '../core/driver';
 import { fromCss, type Locator } from '../core/locator';
 import { createCdpDriver } from './cdp-driver';
-import { isAttached } from '../core/cdp/cdp-client';
+import { isAttached, setResponseListener } from '../core/cdp/cdp-client';
 import { assertExpr, animationSettleExpr, type AssertOutcome } from './assert-scripts';
 import { registerStepExecutor } from '../core/step-executor';
 import { resolveNavigationTarget } from '../core/executor/navigation-target';
@@ -53,6 +53,8 @@ export function driverForTab(tabId: number): Driver {
 
 export function releaseDriver(tabId: number): void {
   drivers.delete(tabId);
+  // The driver subscribed to the tab's responses when it was created.
+  setResponseListener(tabId, undefined);
 }
 
 /** Test seam: inject a fake driver for a tab id. */

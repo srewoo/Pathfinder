@@ -1,3 +1,4 @@
+import { completeFormFlow, urlOfNavigateStep } from './flow-completion';
 import type { AIClientInterface } from '../ai/ai-client';
 import type {
   Flow,
@@ -155,6 +156,11 @@ export async function learnFlows(aiClient: AIClientInterface): Promise<Flow[]> {
   }
 
   log.info(`LLM returned ${allParsed.length} flows after intra-partition dedup`);
+
+  // A narrated flow often lists a form's fields and omits the click that saves
+  // them. Add it from the graph so the flow, and the test projected from it,
+  // reaches an outcome.
+  allParsed = allParsed.map((flow) => ({ ...flow, steps: completeFormFlow(flow.steps, graph) }));
 
   // Cross-partition dedup is unnecessary — partitions are by sub-app, so
   // there's nothing to merge. Skip a second dedup pass that would risk
@@ -513,12 +519,16 @@ function getExplicitStartUrl(
   steps: FlowStep[],
   nodes: PageNode[]
 ): { url: string; reason: string } | undefined {
-  const navigateStep = steps.find((step) => step.action === 'navigate' && step.value);
-  if (!navigateStep?.value) return undefined;
+  // The URL of a navigate step is not always in `value`: narrated flows often
+  // put it in the target or only in the description ("Open https://…/projects").
+  // Missing it sent the flow to edge-matching, which picked a different page.
+  const first = steps.find((step) => step.action === 'navigate');
+  const explicit = first ? urlOfNavigateStep(first) : undefined;
+  if (!explicit) return undefined;
 
-  const normalized = normalizeUrl(navigateStep.value);
+  const normalized = normalizeUrl(explicit);
   const matchedNode = nodes.find((node) => normalizeUrl(node.url) === normalized);
-  const resolvedUrl = matchedNode?.url ?? navigateStep.value;
+  const resolvedUrl = matchedNode?.url ?? explicit;
   return {
     url: resolvedUrl,
     reason: matchedNode

@@ -9,6 +9,7 @@
  * The generated step list is then replayed by the normal test-executor with healing.
  */
 
+import { dropPresenceOnlyAssertions, observedOutcomeAssertions } from './observed-outcome';
 import type { AIClientInterface } from '../ai/ai-client';
 import type { ExecutionStep, PageSnapshot } from '../../storage/schemas';
 import { getPageSnapshot } from '../explorer/page-scanner';
@@ -47,6 +48,11 @@ export interface InteractivePlanResult {
   goalAchieved: boolean;
   stepsExecuted: number;
   failureReason?: string;
+  /**
+   * A check the model proposed that did not hold, left out of the plan because
+   * the outcome had already been observed and asserted.
+   */
+  unverifiedExpectation?: string;
   /** Which element-selection strategy produced this plan. */
   elementSelection: 'selector' | 'index';
   /** Replies whose element reference could not be resolved (indexed mode only). */
@@ -89,6 +95,7 @@ export async function interactivePlan(
   const completedSteps: ExecutionStep[] = [];
   let goalAchieved = false;
   let failureReason: string | undefined;
+  let unverifiedExpectation: string | undefined;
   let indexMisses = 0;
   let rejectedSteps = 0;
   const countMiss = (reason: 'index' | 'rejected') => (reason === 'index' ? indexMisses++ : rejectedSteps++);
@@ -157,6 +164,17 @@ export async function interactivePlan(
       continue;
     }
 
+    // Stuck on a check the model proposed, after the outcome was already
+    // observed and asserted. Every action ran; what failed is the model's guess
+    // at one more thing that should be true. The plan is complete, the guess is
+    // left out, and it is reported so a person can decide whether it mattered.
+    if (first.kind === 'step' && first.step.action === 'assert' && hasObservedOutcome(completedSteps)) {
+      goalAchieved = true;
+      unverifiedExpectation = first.step.description;
+      log.warn(`Left out an expectation that did not hold: "${unverifiedExpectation}"`);
+      break;
+    }
+
     failureReason = stuckOn;
     log.warn(`Interactive planning stopping: ${failureReason}`);
     break;
@@ -165,10 +183,11 @@ export async function interactivePlan(
   if (indexed) log.info(`Indexed selection finished with ${indexMisses} unresolved reference(s)`);
 
   return {
-    steps: completedSteps,
+    steps: dropPresenceOnlyAssertions(completedSteps),
     goalAchieved,
     stepsExecuted: completedSteps.length,
     failureReason,
+    unverifiedExpectation,
     elementSelection: indexed ? 'index' : 'selector',
     indexMisses,
     rejectedSteps,
@@ -304,12 +323,19 @@ async function executeAndRecord(
   const before = await tryCapture(tabId);
   if (!(await executeStep(tabId, step))) return false;
 
+  const priorSteps = [...completedSteps];
   completedSteps.push(step);
   if (before) {
     const derived = await deriveAssertionsFor(tabId, step, before, pageUrl, completedSteps.length - 1, aiClient);
     // Emitted as ordinary assert steps so the rest of the pipeline needs no
     // special case, and each carries the documentation that justifies it.
     for (const assertStep of derived) {
+      completedSteps.push({ ...assertStep, order: completedSteps.length + 1 });
+    }
+    // What the action was actually seen to do, on every channel it showed up on.
+    const seen = new Set(derived.map((a) => `${a.assertType}|${a.assertExpected ?? ''}`));
+    for (const assertStep of await observeOutcome(tabId, step, before, priorSteps)) {
+      if (seen.has(`${assertStep.assertType}|${assertStep.assertExpected ?? ''}`)) continue;
       completedSteps.push({ ...assertStep, order: completedSteps.length + 1 });
     }
   }
@@ -352,6 +378,48 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+
+/** Has a submit's outcome (not merely a navigation) been observed and asserted? */
+function hasObservedOutcome(steps: readonly ExecutionStep[]): boolean {
+  return steps.some(
+    (s) => s.action === 'assert' && s.assertType !== 'url' && s.description.endsWith('[observed]')
+  );
+}
+
+// ── Observed-outcome assertions ──────────────────────────────────────────────
+
+/** A save usually answers within this; one re-read covers a slow response. */
+const OUTCOME_SETTLE_MS = [350, 900] as const;
+
+/**
+ * Read the outcome of an action, waiting briefly for an async save to land.
+ * Never throws: a missing driver or snapshot yields no assertions.
+ */
+async function observeOutcome(
+  tabId: number,
+  step: ExecutionStep,
+  before: StateSnapshot,
+  priorSteps: readonly ExecutionStep[]
+): Promise<ExecutionStep[]> {
+  if (step.action !== 'click' && step.action !== 'press_key') return [];
+  try {
+    const driver = driverForTab(tabId);
+    let best: ExecutionStep[] = [];
+    for (const wait of OUTCOME_SETTLE_MS) {
+      await delay(wait);
+      const after = await captureState(driver);
+      const diff = diffState(before, after, driver.networkLog());
+      const found = observedOutcomeAssertions({ step, before, after, diff, priorSteps });
+      if (found.length > best.length) best = found;
+      if (diff.newMessages.length > 0 || diff.navigated) break;
+    }
+    if (best.length > 0) log.info(`Observed outcome: +${best.length} assertion(s) for "${step.description}"`);
+    return best;
+  } catch (err) {
+    log.debug('Observed-outcome assertions skipped', err);
+    return [];
+  }
+}
 
 // ── Doc-grounded assertions (deeper oracles) ─────────────────────────────────
 
